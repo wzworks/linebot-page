@@ -89,6 +89,7 @@
   }
 
   /* ---- 深色和淺色 ---- */
+  const ver = ((document.querySelector('script[src*="app.js?v="]') || {}).src || '').split('v=')[1] || ''; // 回報問題時看得出是哪一版
   const nowDark = () => { const t = document.documentElement.dataset.theme; return t ? t === 'dark' : matchMedia('(prefers-color-scheme:dark)').matches; };
   /** 淺色、深色兩個並排，亮起來的是現在用的。沒按過就跟著裝置 */
   function themeBtn() {
@@ -105,7 +106,7 @@
         return h('button', { type: 'button', class: 'trip', onclick: () => open(t.trip_id) }, cover(t.place, i ? 112 : 220), h('div', {}, h('h2', {}, t.title), h('p', { class: 'mut' }, `${md(t.start)}（${wd(t.start)}）到 ${md(t.end)}（${wd(t.end)}）・${m < 0 ? '已經結束' : n > 0 ? '還有 ' + n + ' 天' : '旅行中'}`)));
       }),
       !S.trips.length && h('div', { class: 'trip' }, cover('京都', 220), h('div', {}, h('h2', {}, '還沒有行程'), h('p', { class: 'mut' }, '選地點和日期，就能排出每天的時間。'))),
-      h('p', { class: 'mut sm', style: 'margin-top:14px' }, Store.demo() ? '預覽版：可以查台灣各地和京都，行程存在這台裝置。' : '資料來源：交通部觀光署、農業部林業署、OpenStreetMap、維基導遊、維基資料。'),
+      h('p', { class: 'mut sm', style: 'margin-top:14px' }, Store.demo() ? '預覽版：可以查台灣各地和京都，行程存在這台裝置。' : '資料來源：交通部觀光署、農業部林業署、OpenStreetMap、維基導遊、維基資料。', ver && ' 版本 ' + ver + (nowDark() ? '・深色' : '・淺色')),
       h('div', { class: 'foot' }, h('div', {}, btn('規劃新旅行', () => go('new', { form: null }), '', { style: 'width:100%' }))));
   }
   async function open(id) {

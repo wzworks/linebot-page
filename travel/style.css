@@ -1,5 +1,7 @@
-:root{color-scheme:light dark;--bg:light-dark(#F4F8F8,#111C23);--card:light-dark(#fff,#1B2A33);--soft:light-dark(#E6EFEE,#24363F);--line:light-dark(#D5E1E3,#2A3B45);--ink:light-dark(#1E3340,#F1F5F5);--mut:light-dark(#566A74,#9DB0B9);--main:light-dark(#2E5A70,#9FBCC8);--onmain:light-dark(#fff,#1E3340);--on:light-dark(#47756F,#4F857E);--rust:light-dark(#A5523A,#EFA88F);--peach:light-dark(#F7E8E0,#3A2A26);--dot:light-dark(#9FBCC8,#55707D)}
-:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+/* 顏色直接寫兩組，不靠瀏覽器的 light-dark()，免得被瀏覽器設定或擴充功能擋住 */
+:root{color-scheme:light;--bg:#F4F8F8;--card:#fff;--soft:#E6EFEE;--line:#D5E1E3;--ink:#1E3340;--mut:#566A74;--main:#2E5A70;--onmain:#fff;--on:#47756F;--rust:#A5523A;--peach:#F7E8E0;--sea:#E9EFEC;--gray:#5B6B72;--dot:#9FBCC8}
+:root[data-theme=dark]{color-scheme:dark;--bg:#111C23;--card:#1B2A33;--soft:#24363F;--line:#2A3B45;--ink:#F1F5F5;--mut:#9DB0B9;--main:#9FBCC8;--onmain:#1E3340;--on:#4F857E;--rust:#EFA88F;--peach:#3A2A26;--sea:#17252D;--gray:#8FA3AD;--dot:#55707D}
+@media(prefers-color-scheme:dark){:root:not([data-theme]){color-scheme:dark;--bg:#111C23;--card:#1B2A33;--soft:#24363F;--line:#2A3B45;--ink:#F1F5F5;--mut:#9DB0B9;--main:#9FBCC8;--onmain:#1E3340;--on:#4F857E;--rust:#EFA88F;--peach:#3A2A26;--sea:#17252D;--gray:#8FA3AD;--dot:#55707D}}
 *{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
 [hidden]{display:none!important}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 -apple-system,"PingFang TC","Noto Sans TC","Microsoft JhengHei",sans-serif;overflow-x:clip}
@@ -69,7 +71,7 @@ label>span{display:block;font-size:14px;color:var(--mut);margin:0 0 4px 4px}
 #toast{position:fixed;left:16px;right:16px;width:fit-content;margin:0 auto;bottom:calc(96px + env(safe-area-inset-bottom));z-index:40;background:var(--ink);color:var(--bg);border-radius:16px;padding:6px 8px 6px 18px;display:none;align-items:center;gap:8px}
 #toast.on{display:flex}#toast button{min-height:44px;padding:0 12px;font-weight:800;text-decoration:underline;white-space:nowrap}#toast span{padding:9px 10px 9px 0}
 /* 地圖 */
-.mapbox{position:relative;background:light-dark(#E9EFEC,#17252D);overflow:hidden}
+.mapbox{position:relative;background:var(--sea);overflow:hidden}
 .mapbox>.gl,.mapbox>svg{position:absolute;inset:0;width:100%;height:100%}
 .full{position:fixed;inset:0;z-index:20;background:var(--bg)}.full .mapbox{position:absolute;inset:0}
 .over{position:absolute;left:14px;right:14px;max-width:532px;margin:0 auto;background:var(--card);border-radius:22px;padding:8px;z-index:2}
@@ -79,7 +81,7 @@ label>span{display:block;font-size:14px;color:var(--mut);margin:0 0 4px 4px}
 .pin:after{content:"";position:absolute;inset:-9px;border-radius:50%}
 .pin.on{width:40px;height:40px;font-size:18px;z-index:3}.pin.home{border-radius:9px;font-size:13px}
 .pin span{position:absolute;left:50%;top:calc(100% + 4px);transform:translateX(-50%);white-space:nowrap;background:var(--card);color:var(--ink);border-radius:8px;padding:3px 7px;font-size:12.5px;pointer-events:none}
-.town{font-size:12.5px;font-weight:600;color:light-dark(#5B6B72,#8FA3AD);pointer-events:none}
+.town{font-size:12.5px;font-weight:600;color:var(--gray);pointer-events:none}
 .maptabs{display:flex;gap:4px;overflow-x:auto;scrollbar-width:none}
 .maptabs button{flex:1 0 auto;min-height:44px;padding:0 11px;border-radius:14px;color:var(--mut);font-weight:600;font-size:15px;display:flex;align-items:center;justify-content:center;gap:6px}
 .maptabs i{width:11px;height:11px;border-radius:50%}.maptabs button[aria-pressed=true]{background:var(--soft);color:var(--ink);font-weight:800}
