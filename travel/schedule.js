@@ -169,7 +169,7 @@ var Plan = (function () {
   function pick(list, o) {
     var w = WEIGHT[o.experience] || WEIGHT.first, want = o.interests || [], limit = o.count, used = { worship: 0 }, out = [];
     var pool = list.filter(function (p) {
-      return !p.visited && p.confidence === 'confirmed' && hasPos(p) && p.kind !== 'food' && !(KINDS[p.kind] || {}).risk && !(p.details && p.details.days > 1);
+      return !p.visited && (p.confidence === 'confirmed' || p.auto) && hasPos(p) && p.kind !== 'food' && !(KINDS[p.kind] || {}).risk && !(p.details && p.details.days > 1);
     });
     pool.forEach(function (p, i) { p._i = i; }); // 名單已經照適合的程度排過，前面的優先
     while (out.length < limit && pool.length) {

@@ -228,6 +228,7 @@ var Find = (function () {
     });
     pool.forEach(function (p) { // 國外的山峰只有山頂的位置，沒有路線資料，不能當成走得到的健行
       if (p.fame !== null && p.group === 'peak') { p.kind = 'sight'; p.tags = ['nature', 'photo']; p.minutes = 30; p.confidence = 'unsure'; p.caution = '遠眺的山，登頂前先查路線和裝備'; delete p.details; }
+      else if (p.fame !== null && c.far >= 18 && p.guide && p.confidence !== 'confirmed') p.auto = true; // 地方偏遠，旅遊指南有寫的就可以自動排
       else if (p.fame !== null && c.far >= 18 && !p.guide && p.fame < 8 && p.kind === 'sight' && /(Falls?|Cascades?|foss|瀑布|fall|fälle)$/i.test(p.name)) { p.confidence = 'unsure'; p.caution = '可能要健行才到得了，先查路線'; }
     });
     pool.forEach(function (p) {
