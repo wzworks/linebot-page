@@ -70,6 +70,8 @@ var Find = (function () {
     });
     out.updated = idx.updated; out.source = src; return out;
   }
+  /** 名稱和維基百科對不起來的名景點。只用來排前面，資料還是觀光署的 */
+  var KNOWN = /^(七星潭海岸風景特定區|清水斷崖|三仙台|九份老街|十分老街|十分瀑布公園|平溪老街|淡水老街|日月潭纜車站|日月潭自行車道-向山段|向山眺望平台|文武廟|阿里山國家森林遊樂區|奮起湖老街|野柳地質公園|清境農場|溪頭自然教育園區|伯朗大道|多良車站|多良火車站|池上飯包文化故事館|東大門夜市|士林觀光夜市|饒河街觀光夜市|逢甲觀光夜市|鹿港老街|神農街|台南林百貨|四草綠色隧道|旗津風車公園|旗津老街（廟前路）|西子灣觀景台（觀海平台）|象山|貓空樟樹步道|北投溫泉博物館|新北市立黃金博物館|合歡山國家森林遊樂區|太平山國家森林遊樂區|宜蘭傳藝園區|國立傳統藝術中心宜蘭傳藝園區|幾米廣場.*|審計新村|高美濕地_.*|故宮博物院-南部院區|墾丁國家森林遊樂區|雙心石滬|松園別館)$/;
   function kindTw(p) {
     var n = p.name, t = n + (p.tags || []).join('');
     if (p.trail) return 'hike';
@@ -87,9 +89,9 @@ var Find = (function () {
     if (p.top > 3000) warn.push('高山步道，先查入山申請');
     if (p.town === '秀林鄉') warn.push('先看太魯閣或林業署公告');
     if (k !== 'hike' && !p.open && !/每[日天]開放$|全天/.test(p.when || '') && INDOOR.test(p.name)) warn.push(p.when && p.when.length < 40 ? p.when : '開放時間待確認');
-    return { place_id: p.id, name: p.name, lat: p.lat, lng: p.lng, kind: k, styles: !p.fame ? [] : p.fame >= 7 ? ['classic'] : ['niche'], tags: tagsOf(p.name + (p.tags || []).join('') + (p.text || '')), minutes: p.min || (k === 'hike' ? 120 : 60), reason: '', about: p.text || '', hours: p.open ? { open: p.open[0], close: p.open[1] } : null,
+    return { place_id: p.id, name: p.name, lat: p.lat, lng: p.lng, kind: k, styles: !(p.fame || KNOWN.test(p.name)) ? [] : p.fame >= 7 || KNOWN.test(p.name) ? ['classic'] : ['niche'], tags: tagsOf(p.name + (p.tags || []).join('') + (p.text || '')), minutes: p.min || (k === 'hike' ? 120 : 60), reason: '', about: p.text || '', hours: p.open ? { open: p.open[0], close: p.open[1] } : null,
       caution: warn.join('・'), sources: src, confidence: k === 'hike' && !(p.level && p.level <= 2) ? 'unsure' : 'confirmed',
-      group: /寺|廟|宮$|教堂|慈惠堂/.test(p.name) ? 'worship' : undefined, details: k === 'hike' ? { level: p.level || null, length: p.len || '', top: p.top || null, days: p.days || 1, season: p.season || '' } : undefined, fame: null, known: p.fame || 0 };
+      group: /寺|廟|宮$|教堂|慈惠堂/.test(p.name) ? 'worship' : undefined, details: k === 'hike' ? { level: p.level || null, length: p.len || '', top: p.top || null, days: p.days || 1, season: p.season || '' } : undefined, fame: null, known: Math.max(p.fame || 0, KNOWN.test(p.name) ? 9 : 0) };
   }
   function tagsOf(s) {
     return [['heritage', /寺|廟|宮|神社|古蹟|歷史|教堂|城|遺址|temple|shrine|castle/i], ['nature', /海|湖|山|瀑布|森林|公園|花|溪|濕地|garden|park/i], ['snack', /市場|夜市|小吃|老街|market/i], ['shop', /市場|老街|商圈|文創|shopping/i], ['cafe', /咖啡|cafe|café/i], ['photo', /日出|夕陽|觀景|瞭望|夜景|展望|view/i]].filter(function (x) { return x[1].test(s); }).map(function (x) { return x[0]; });
@@ -214,7 +216,7 @@ var Find = (function () {
   /** 地圖資料有時會連到團體、事故或已經不在的東西，這些不是景點 */
   function isSight(p) {
     if (p.fame === null) return true; // 台灣用的是觀光署的景點，不用再挑
-    return !/(事故|事件|空難|慘案|襲擊)$|真理教|アレフ|暴力團|火葬場|斎場(?!御嶽)|殯儀|三十六景$|幸福科學|高[臺台]教|民間信仰|天皇$|文化財$/.test(p.name) && !/アレフ|火葬場|斎場(?!御嶽)|天皇$/.test(p.local_name || '') &&
+    return !/(事故|事件|空難|慘案|襲擊)$|真理教|アレフ|暴力團|火葬場|斎場(?!御嶽)|殯儀|三十六景$|幸福科學|高[臺台]教|民間信仰|天皇$|文化財$|國家公園$/.test(p.name) && !/(National Park|Wilderness)$/.test(p.name) && !/アレフ|火葬場|斎場(?!御嶽)|天皇$/.test(p.local_name || '') &&
       !/^(宗教)?(團體|团体|組織|组织)|^(新興|新)?宗教|宗教法人|^教[派團団]|^.{0,4}(事故|慘案|惨案)|存在した|^かつて|^(公司|企業|政黨|人物|家族|消歧)|^.{0,12}(畫家|画家|畫僧|選手|運動員|作家|詩人|歌手|政治家|武將|浮世繪|浮世絵|信仰)(?!.{0,8}(館|故居|紀念|墓|家|園))/.test(p.about || '');
   }
 
@@ -223,6 +225,10 @@ var Find = (function () {
     var word = String(trip.place || '').replace(/台/g, '臺').replace(/[縣市鄉鎮區]$/, '');
     var s = trip.settings, want = s.interests, used = {}, first = s.experience === 'first', seen = {}, out = [], pool = list.filter(isSight).sort(function (a, b) { return (b.guide ? 99 : 0) + (b.fame || 0) - (a.guide ? 99 : 0) - (a.fame || 0); }).filter(function (p) { // 同名又很近的是同一個地方
       var o = seen[p.name]; if (o && km(o, p) < 1.5) return false; seen[p.name] = p; return true;
+    });
+    pool.forEach(function (p) { // 國外的山峰只有山頂的位置，沒有路線資料，不能當成走得到的健行
+      if (p.fame !== null && p.group === 'peak') { p.kind = 'sight'; p.tags = ['nature', 'photo']; p.minutes = 30; p.confidence = 'unsure'; p.caution = '遠眺的山，登頂前先查路線和裝備'; delete p.details; }
+      else if (p.fame !== null && c.far >= 18 && !p.guide && p.fame < 8 && p.kind === 'sight' && /(Falls?|Cascades?|foss|瀑布|fall|fälle)$/i.test(p.name)) { p.confidence = 'unsure'; p.caution = '可能要健行才到得了，先查路線'; }
     });
     pool.forEach(function (p) {
       p._s = (p.confidence === 'confirmed' ? 4 : 0) + (p.about ? 2 : 0) + (p.hours ? 1.5 : 0) - km(p, c) / Math.max(7, (c.far || 0) / 2.5) + (p.fame === null && word.length > 1 && p.name.replace(/台/g, '臺').indexOf(word) === 0 ? 1 : 0) + (want.indexOf(p.kind) >= 0 ? 5 : 0) + (p.tags || []).filter(function (t) { return want.indexOf(t) >= 0; }).length * 1.5;
@@ -238,6 +244,7 @@ var Find = (function () {
     var quiet = pool.filter(function (p) { return p.styles.indexOf('classic') < 0 && (p.fame !== null || p.known > 0); }).slice(), q = 0;
     quiet.some(function (p) { if (take(p, first ? 0.4 : 0.7)) q++; return q >= n * 0.4; }); // 一定保留小眾的名額
     pool.some(function (p) { if (out.indexOf(p) < 0) take(p); return out.length >= n; });
+    if (out.length < 60) pool.some(function (p) { if (out.indexOf(p) < 0 && p.group !== 'peak') out.push(p); return out.length >= 60; }); // 地方小，種類就不限制
     // 有名和小眾的穿插著排：第一次去時有名的多一點。沒有 AI 時會直接照這個順序用
     out.sort(function (a, b) { return b._s - a._s; });
     var top = out.filter(function (p) { return quiet.indexOf(p) < 0; }), low = out.filter(function (p) { return quiet.indexOf(p) >= 0; }), mix = [], a = first ? 2 : 1, b = first ? 1 : 2;
