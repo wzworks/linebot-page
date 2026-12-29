@@ -9,6 +9,7 @@ on:
         default: ''
 permissions:
   contents: write
+  pages: write
 concurrency: update-world
 jobs:
   update:
@@ -27,3 +28,8 @@ jobs:
           git diff --cached --quiet && exit 0
           git commit -m '更新國外熱門城市景點'
           git pull --rebase origin main && git push
+      # 由排程送出的更新不會自動重新部署網頁，要自己通知一次
+      - if: always()
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh api -X POST repos/${{ github.repository }}/pages/builds

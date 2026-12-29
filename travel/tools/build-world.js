@@ -2,7 +2,14 @@
    用法：node build-world.js <輸出資料夾> [城市…]。25 天內整理過的會跳過；查失敗的留舊檔，下次再試。 */
 const fs = require('fs'), path = require('path'), [,, to, ...only] = process.argv;
 global.CONFIG = { api: 'x' }; global.Plan = require('../schedule.js');
-const net = fetch; global.fetch = (u, o) => net(u, Object.assign({}, o, { headers: { 'User-Agent': 'TravelPlannerBuild/1.0 (monthly job, low volume)' } }));
+const net = fetch, pause = ms => new Promise(r => setTimeout(r, ms)); // 維基說太快時，照它說的時間等一下再問
+global.fetch = async (u, o) => {
+  for (let i = 0; ; i++) {
+    const r = await net(u, Object.assign({}, o, { signal: undefined, headers: { 'User-Agent': 'TravelPlannerBuild/1.0 (monthly job, low volume)' } }));
+    if (!/wiki/.test(u) || ![429, 503].includes(r.status) || i > 5) return r;
+    await pause(Math.min(120, Math.max(+r.headers.get('retry-after') || 0, 20 * (i + 1))) * 1000);
+  }
+};
 const Find = require('../find.js');
 const T = 'Asia/Tokyo', S = 'Asia/Seoul';
 const CITY = [ // 檔名、維基導遊名稱、緯度、經度、國家、時區、會打的名稱
