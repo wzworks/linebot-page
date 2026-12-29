@@ -5,7 +5,7 @@ var Plan = (function () {
   var KINDS = {
     sight: { name: '景點' }, food: { name: '美食' }, hike: { name: '登山', daylight: true }, culture: { name: '文化體驗' },
     mtb: { name: '越野單車', risk: true, daylight: true }, atv: { name: '四輪越野車', risk: true, daylight: true }, sup: { name: 'SUP', risk: true, daylight: true },
-    bungee: { name: '高空彈跳', risk: true }, bike: { name: '單車' }, onsen: { name: '泡湯' }, festival: { name: '節慶' }, photo: { name: '攝影' },
+    bungee: { name: '高空彈跳', risk: true }, bike: { name: '單車' }, onsen: { name: '泡湯' }, festival: { name: '節慶' }, photo: { name: '攝影' }, move: { name: '換城市' },
   };
   var TO_STATION = 12; // 每搭一次車，走到車站、轉乘和出站大約走幾分鐘
   var STYLES = { classic: '經典', niche: '小眾', relaxed: '悠閒', hidden: '私房', blog: '部落格', agency: '旅遊社' };
@@ -44,15 +44,42 @@ var Plan = (function () {
     var m = modes(want), transport = m.filter(function (k) { return k !== 'walk'; })[0];
     // 有選走路，就多走一點
     if (d <= (!transport ? 4 : m.length > 1 ? 2.2 : 1.4)) return { mode: 'walk', minutes: Math.max(5, up5(d / 4.5 * 60)), estimated: true };
-    if (transport === 'car') return { mode: 'car', minutes: up5(8 + d / (d > 20 ? 50 : 24) * 60), estimated: true };
+    if (transport === 'car') return { mode: 'car', minutes: up5(8 + d / (d > 100 ? 72 : d > 20 ? 50 : 24) * 60), estimated: true };
     if (transport === 'scooter') return { mode: 'scooter', minutes: up5(5 + d / 26 * 60), estimated: true };
-    return { mode: 'transit', minutes: up5(12 + d / (d > 20 ? 45 : 20) * 60), estimated: true };
+    var ride = 12 + d / (d > 20 ? 45 : 20) * 60;
+    if (d > 100) ride = Math.min(ride, 50 + d / 170 * 60, 240 + d / 750 * 60); // 很遠的用高鐵、新幹線或飛機估，含到車站和等車
+    return { mode: 'transit', minutes: up5(ride), estimated: true };
   }
   function legKey(a, b, mode) { return [a.lat, a.lng, b.lat, b.lng, mode].join(','); }
   /** legs：後端查到的實際時間；沒有就用估計 */
   function leg(a, b, transport, legs) {
     var e = estimate(a, b, transport), own = hasPos(a) && hasPos(b) && legs && legs[legKey(a, b, 'own')]; if (own) return own; // 自己記下的班次最優先
     return hasPos(a) && hasPos(b) && legs && legs[legKey(a, b, e.mode)] || e;
+  }
+
+  function isMove(s) { return !!s && s.kind === 'move'; }
+  /** 一天裡實際走的每一段 [從, 到, 換城市那一站]。地圖和查時間都用這個。 */
+  function path(day) {
+    var out = [], cur = hasPos(day.stay) && !isMove(day.stops[0]) ? day.stay : null, go = function (a, b, m) { if (a && km(a, b) > 0.01) out.push([a, b, m]); };
+    day.stops.forEach(function (s) { if (isMove(s)) { go(cur, s.from); go(s.from, s.to, s); cur = s.to; } else if (hasPos(s)) { go(cur, s); cur = s; } });
+    if (cur && hasPos(day.stay) && day.stops.length) go(cur, day.stay);
+    return out;
+  }
+  /** 城市和城市之間怎麼去。很遠而且可以搭車時，用大眾運輸估。 */
+  function hop(a, b, transport) { var m = modes(transport); return estimate(a, b, km(a, b) > 120 && m.indexOf('transit') >= 0 ? ['transit'] : m); }
+  function say(s) { return MODE[s.mode] + (s.estimated ? '約 ' : ' ') + (s.minutes >= 60 ? Math.floor(s.minutes / 60) + ' 小時' + (s.minutes % 60 ? ' ' + s.minutes % 60 + ' 分' : '') : s.minutes + ' 分') + (s.note ? '・' + s.note : s.estimated ? '・估計' : ''); }
+  /** 走好幾個地方時，換城市那天要有一段交通。放在當天或前一天都可以，多的拿掉，少的補上。 */
+  function link(trip) {
+    var c = trip.cities, had = {}; if (!c || c.length < 2) return;
+    trip.days.forEach(function (d) { d.stops.forEach(function (s) { if (isMove(s)) had[s.hop.join()] = s; }); });
+    trip.days.forEach(function (d, i) {
+      var y = trip.days[i - 1], z = trip.days[i + 1], key = y && y.city !== d.city ? [y.city, d.city].join() : '', next = z && z.city !== d.city ? [d.city, z.city].join() : '', seen = {};
+      d.stops = d.stops.filter(function (s) { if (!isMove(s)) return true; var k = s.hop.join(); if ((k !== key && k !== next) || seen[k]) return false; return seen[k] = true; });
+      if (!key || d.stops.concat(y.stops).some(function (s) { return isMove(s) && s.hop.join() === key; })) return;
+      var a = c[y.city], b = c[d.city], at = function (x) { return { name: x.place, lat: x.center.lat, lng: x.center.lng }; }, s = had[key], g = hop(a.center, b.center, trip.settings.transport);
+      s = s ? Object.assign({}, s) : { stop_id: 'm_' + key.replace(',', '_') + '_' + Date.now().toString(36), place_id: null, name: a.place + ' → ' + b.place, lat: null, lng: null, kind: 'move', hop: [y.city, d.city], from: at(a), to: at(b), mode: g.mode, minutes: g.minutes, estimated: true, note: '', locked: false, reason: '', hours: null, confidence: 'own', sources: [], next: null, warn: [] };
+      d.stops.unshift(s);
+    });
   }
 
   function plain(g) { var r = { mode: g.mode, minutes: g.minutes, estimated: !!g.estimated }; if (g.own) { r.own = true; r.note = g.note || ''; } return r; }
@@ -72,9 +99,11 @@ var Plan = (function () {
     day.first = null; day.walk = 0;
     day.stops.forEach(function (s) {
       s.warn = [];
-      var g = null;
-      if (prev || pos) {
-        g = leg(pos, s, transport, legs);
+      var g = null, move = isMove(s), real = move && !s.own && legs && legs[legKey(s.from, s.to, s.mode)];
+      if (real) { s.minutes = up5(real.minutes); s.estimated = false; }
+      if (move) s.reason = say(s);
+      if ((prev || pos) && !(move && !prev)) { // 一早就出發換城市，不用從新的住宿算起
+        g = leg(pos, move ? s.from : s, transport, legs);
         g = plain(g);
         t += g.minutes;
         day.walk += g.mode === 'walk' ? g.minutes : g.mode === 'transit' ? TO_STATION : 0;
@@ -106,7 +135,7 @@ var Plan = (function () {
       if (until !== null && t > until) over = true;
       s.next = null;
       prev = s;
-      if (hasPos(s)) pos = s;
+      if (hasPos(s)) pos = s; else if (move) pos = s.to;
     });
     day.over = over && day.stops.length ? t - until : 0;
     day.back = null;
@@ -172,6 +201,7 @@ var Plan = (function () {
       var a = toMin(d.depart), z = toMin(d.until), free = z - a;
       if (a <= 720 && z >= 780) free -= 70;
       if (a <= 1080 && z >= 1110) free -= 70;
+      d.stops.filter(isMove).forEach(function (s) { free -= s.minutes; });
       return { day: d, free: free, list: [] };
     });
     var liked = function (p) { return (o.interests || []).indexOf(p.kind) >= 0 ? 1 : 0; }; // 指定的活動先排，再找附近的景點
@@ -192,34 +222,38 @@ var Plan = (function () {
     if (!o.auto) rest = rest.filter(function (p) { var r = room.slice().sort(function (a, b) { return b.free - a.free; })[0]; if (cost(p) > r.free) return true; r.free -= cost(p); r.list.push(p); return false; });
     room.forEach(function (r) {
       var d = r.day;
-      arrange(d, order(r.list, d.stay).map(function (p) { return toStop(p, id()); }), o, id);
+      arrange(d, order(r.list, hasPos(d.stay) ? d.stay : (d.stops.filter(isMove)[0] || {}).to).map(function (p) { return toStop(p, id()); }), o, id);
       // 真的排不進去就拿掉最後面的景點，直到回到時間內
-      for (;;) {
-        var n = -1, shut = -1; if (o.auto) d.stops.forEach(function (s, i) { if (s.place_id && s.warn.length) shut = i; });
-        if (!(d.over > 0) && shut < 0) break;
-        if (shut >= 0) n = shut; else d.stops.forEach(function (s, i) { if (s.place_id && (n < 0 || liked(s) <= liked(d.stops[n]))) n = i; });
-        if (n < 0) break;
-        var gone = d.stops.splice(n, 1)[0];
+      var rank = function (s) { return (liked(s) ? 0 : 1000) + places.findIndex(function (p) { return p.place_id === s.place_id; }); };
+      var fine = function () { return !(d.over > 0) && !(o.auto && d.stops.some(function (s) { return s.place_id && s.warn.length; })); };
+      while (!fine()) {
+        var own = d.stops.filter(function (s) { return s.place_id; }); if (!own.length) break;
+        var shut = own.filter(function (s) { return s.warn.length; }), low = own.slice().sort(function (a, b) { return rank(b) - rank(a); }), gone = null, less = function (g) { return own.filter(function (s) { return s !== g; }); };
+        low.some(function (g) { arrange(d, less(g), o, id); if (fine()) gone = g; return gone; }); // 先試著只拿掉最不重要的那一個
+        if (!gone) { gone = o.auto && !(d.over > 0) && shut.length ? shut[shut.length - 1] : low[0]; arrange(d, less(gone), o, id); }
         left.push(places.filter(function (p) { return p.place_id === gone.place_id; })[0]);
-        arrange(d, d.stops.filter(function (s) { return s.place_id; }), o, id);
       }
     });
     left = left.concat(rest);
     if (o.auto) room.forEach(function (r) { // 拿掉太晚的之後有空檔，就換排得進去的
-      var d = r.day, near = left.filter(hasPos).sort(function (a, b) { var c = d.stops.filter(hasPos)[0]; return c ? km(a, c) - km(b, c) : 0; });
+      var d = r.day, mid = d.stops.filter(hasPos)[0], worth = function (p) { return places.indexOf(p) + (mid ? km(p, mid) : 0); }, near = left.filter(hasPos).sort(function (a, b) { return worth(a) - worth(b); });
       near.forEach(function (p) {
-        var own = d.stops.filter(function (s) { return s.place_id; }); if (own.length >= (o.perDay || 5)) return;
-        var c = own.filter(hasPos)[0]; if (c && km(p, c) > 15) return;
-        arrange(d, own.concat(toStop(p, id())), o, id);
-        if (d.over > 0 || d.stops.some(function (s) { return s.warn.length; })) arrange(d, own, o, id); else left.splice(left.indexOf(p), 1);
+        var own = d.stops.filter(function (s) { return s.place_id; }), c = own.filter(hasPos)[0], old = null; if (c && km(p, c) > 15) return;
+        var at = function (x) { return (liked(x) ? 0 : 1000) + places.findIndex(function (q) { return q.place_id === x.place_id; }); };
+        var fits = function (l) { arrange(d, l, o, id); return !(d.over > 0) && !d.stops.some(function (s) { return s.warn.length; }); }, add = toStop(p, id());
+        if (!(own.length < (o.perDay || 5) && fits(own.concat(add)))) { // 沒位子時，換掉沒那麼值得去的
+          old = own.slice().sort(function (a, b) { return at(b) - at(a); })[0];
+          if (!old || at(old) <= at(p) || !fits(own.filter(function (s) { return s !== old; }).concat(add))) { arrange(d, own, o, id); return; }
+        }
+        left.splice(left.indexOf(p), 1); if (old) left.push(places.filter(function (q) { return q.place_id === old.place_id; })[0]);
       });
     });
     return left;
   }
   /** 試著交換順序，讓關門時間、超時和交通加起來最少 */
   function arrange(d, list, o, id) {
-    var lay = function (l) {
-      d.stops = l.slice(); addMeals(d, o, id); reflow(d, o.transport, o.legs);
+    var head = d.stops.filter(isMove), lay = function (l) {
+      d.stops = head.concat(l); addMeals(d, o, id); reflow(d, o.transport, o.legs);
       var n = d.over > 0 ? d.over * 3 : 0;
       d.stops.forEach(function (s) { n += s.warn.length * 200 + (s.next ? s.next.minutes + (s.next.gap || 0) * 0.5 : 0); });
       return n + (d.back ? d.back.minutes : 0);
@@ -249,7 +283,7 @@ var Plan = (function () {
     for (var again = true, n = 0; again && n < 8; n++) {
       again = false;
       for (var i = 0; i < list.length; i++) for (var j = 0; j < list.length; j++) {
-        if (i === j || list[i].locked) continue;
+        if (i === j || list[i].locked || isMove(list[i])) continue;
         var l = list.slice(); l.splice(j, 0, l.splice(i, 1)[0]); var v = run(l);
         if (v.go + v.bad < best.go + best.bad - 1) { best = v; list = l; again = true; }
       }
@@ -267,6 +301,6 @@ var Plan = (function () {
       d.stops.splice(at, 0, s);
     });
   }
-  return { PACE: PACE, KINDS: KINDS, STYLES: STYLES, MODE: MODE, toMin: toMin, toHM: toHM, km: km, hasPos: hasPos, estimate: estimate, modes: modes, dayModes: dayModes, legKey: legKey, sunset: sunset, reflow: reflow, order: order, arrange: arrange, smoother: smoother, pick: pick, build: build, toStop: toStop, center: center };
+  return { isMove: isMove, path: path, link: link, say: say, PACE: PACE, KINDS: KINDS, STYLES: STYLES, MODE: MODE, toMin: toMin, toHM: toHM, km: km, hasPos: hasPos, estimate: estimate, modes: modes, dayModes: dayModes, legKey: legKey, sunset: sunset, reflow: reflow, order: order, arrange: arrange, smoother: smoother, pick: pick, build: build, toStop: toStop, center: center };
 })();
 if (typeof module !== 'undefined') module.exports = Plan;

@@ -266,13 +266,16 @@ var Find = (function () {
       out.places = shortlist(list, trip, c, 110); return out;
     },
     /** 自己輸入的地點在哪裡。先看台灣景點表，再問 OpenStreetMap（只在按下按鈕時問一次）。離目的地太遠就當成沒找到。 */
-    async spot(name, trip) {
-      var c = trip.center, near = function (p) { return p && km(p, c) < 80 ? p : null; }; if (!c) return null;
+    async spot(name, trip, mid) {
+      var c = mid || trip.center, near = function (p) { return p && km(p, c) < 80 ? p : null; }; if (!c) return null;
       var hit = (trip.candidates || []).filter(function (p) { return p.name === name || p.local_name === name; })[0]; if (hit) return hit;
       var names = await get('data/tw/names.json').catch(function () { return {}; }), n = name.replace(/台/g, '臺'), best = Object.keys(names).filter(function (k) { var x = k.replace(/台/g, '臺'); return x === n || (n.length > 2 && x.indexOf(n) >= 0); }).map(function (k) { return { lat: names[k][0], lng: names[k][1] }; }).sort(function (a, b) { return km(a, c) - km(b, c); })[0];
       if (near(best)) return best; if (CONFIG.api === '') return null;
       var k = 80 / 111, r = await get('https://nominatim.openstreetmap.org/search?' + qs({ format: 'jsonv2', q: name, limit: 1, 'accept-language': 'zh-TW', viewbox: [c.lng - k, c.lat + k, c.lng + k, c.lat - k].join(), bounded: 1 }), {}, 8000);
-      return r[0] ? near({ lat: +r[0].lat, lng: +r[0].lon }) : null;
+      if (r[0]) return near({ lat: +r[0].lat, lng: +r[0].lon });
+      await new Promise(function (ok) { setTimeout(ok, 1100); }); // 附近沒有就不限距離再找一次，公用服務一秒只能問一次
+      r = await get('https://nominatim.openstreetmap.org/search?' + qs({ format: 'jsonv2', q: name, limit: 1, 'accept-language': 'zh-TW' }), {}, 8000);
+      return r[0] ? { lat: +r[0].lat, lng: +r[0].lon, far: Math.round(km({ lat: +r[0].lat, lng: +r[0].lon }, c)), where: r[0].display_name } : null;
     },
     /** 地圖上的地名（預覽版用） */
     async towns() { var t = (await get('data/tw/index.json')).towns; return Object.keys(t).filter(function (k) { return k.length > 3; }).map(function (k) { return [k.slice(3), t[k][0], t[k][1]]; }); },

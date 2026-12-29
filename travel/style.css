@@ -135,3 +135,6 @@ label>span{display:block;font-size:14px;color:var(--mut);margin:0 0 4px 4px}
 @media(max-width:999px){.colhead>.sm{visibility:hidden;width:0}.col{flex-basis:262px}}
 .leg{grid-column:3/-1;min-height:40px;text-align:left;color:inherit;text-decoration:underline;text-decoration-color:var(--dot);text-underline-offset:4px}.leg b,.move span b{display:block;color:var(--ink);font-size:14px}
 .theme{display:flex;flex:none;background:var(--soft);border-radius:14px;padding:3px}.theme button{min-height:40px;padding:0 13px;border-radius:11px;font-size:15px;font-weight:600;color:var(--mut)}.theme button[aria-pressed=true]{background:var(--main);color:var(--onmain);font-weight:800}
+.city{padding:12px;margin-top:10px;border-radius:18px;background:var(--soft)}.city .field{background:var(--card)}.cityrow{display:flex;align-items:center;gap:8px;margin-top:8px}.cityrow button{min-width:44px;min-height:44px;border-radius:12px;background:var(--card);font-size:20px;font-weight:700}.cityrow button.mut{margin-left:auto;padding:0 12px;background:none;font-size:15px;font-weight:600}.cityrow button:disabled{opacity:.4}.cityrow output{min-width:52px;text-align:center;font-weight:700}
+.stop.hop{background:var(--soft);border-radius:14px}
+.cityname{display:block;margin-top:8px;font-size:17px}

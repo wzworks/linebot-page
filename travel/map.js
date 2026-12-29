@@ -27,9 +27,8 @@ const TripMap = (function () {
       const l = d.stops.filter(Plan.hasPos), stay = Plan.hasPos(d.stay) ? d.stay : null;
       l.forEach((s, i) => pins.push({ s: s, day: n, no: i + 1 }));
       if (stay && l.length) home = stay;
-      const path = (stay && l.length ? [stay] : []).concat(l, stay && l.length ? [stay] : []);
-      path.slice(1).forEach((b, i) => {
-        const a = path[i], own = (legs || {})[Plan.legKey(a, b, 'own')], mode = own ? own.mode : Plan.estimate(a, b, d.use || 'transit').mode, real = (legs || {})[Plan.legKey(a, b, mode)];
+      if (l.length || d.stops.some(Plan.isMove)) Plan.path(d).forEach(([a, b, hop]) => {
+        const own = (legs || {})[Plan.legKey(a, b, 'own')], mode = hop ? hop.mode : own ? own.mode : Plan.estimate(a, b, d.use || 'transit').mode, real = (legs || {})[Plan.legKey(a, b, mode)];
         let line = [[a.lng, a.lat], [b.lng, b.lat]];
         if (real && real.g) try { line = [line[0]].concat(decode(real.g), [line[1]]); } catch (e) { /* 畫直線 */ }
         roads.push({ type: 'Feature', properties: { c: color(n), ride: mode === 'transit' ? 1 : 0 }, geometry: { type: 'LineString', coordinates: line } });
