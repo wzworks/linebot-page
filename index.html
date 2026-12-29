@@ -1,0 +1,365 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex">
+<meta name="referrer" content="no-referrer">
+<title>行事曆與計時</title>
+<!-- 這個檔案是公開的：裡面沒有金鑰和個人資料，行程要通過 LINE 登入驗證後才會讀取 -->
+<style>
+:root{color-scheme:light dark;--bg:#F4F8F8;--card:#fff;--line:#D9E4E6;--fg:#1E3340;--mut:#5A6D76;--main:#2E5A70;--onmain:#fff;--sky:#4D7192;--green:#47756F;--coral:#C96F52;--soft:#E6EFEE}
+@media (prefers-color-scheme:dark){:root{--bg:#111C23;--card:#1B2A33;--line:#2A3B45;--fg:#F1F5F5;--mut:#93A7B0;--main:#9FBCC8;--onmain:#1E3340;--soft:#24363F;--coral:#DB8A6E}}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+[hidden]{display:none!important}
+html,body{margin:0;height:100%;overflow:hidden;background:var(--bg);color:var(--fg);font:16px/1.4 -apple-system,"PingFang TC","Noto Sans TC",sans-serif}
+button,input{font:inherit;color:inherit;border:0;background:none;border-radius:12px}
+button{cursor:pointer}
+button:focus-visible,input:focus-visible,.day:focus-visible{outline:2px solid var(--main);outline-offset:1px}
+.main{width:100%;background:var(--main);color:var(--onmain);font-weight:700;font-size:17px;padding:14px;border-radius:14px}
+.main:disabled{opacity:.45}
+.field{width:100%;background:var(--soft);padding:13px 14px;font-size:16px}
+.field::placeholder{color:var(--mut)}
+#note{position:fixed;left:16px;right:16px;top:12px;z-index:9;background:var(--fg);color:var(--bg);padding:12px 16px;border-radius:14px;text-align:center;font-weight:600}
+/* 月曆 */
+#cal{height:100%;display:flex;flex-direction:column}
+.top{display:flex;justify-content:space-between;align-items:center;padding:12px 18px 4px}
+.top h1{margin:0;font-size:28px;font-weight:800}
+.top button{background:var(--card);padding:8px 16px;border-radius:18px}
+.top small{color:var(--mut);margin-left:auto;margin-right:12px}
+.week,.row{display:grid;grid-template-columns:repeat(7,1fr)}
+.week{text-align:center;color:var(--mut);font-size:13px;padding:4px 0 6px;border-bottom:1px solid var(--line)}
+#months{flex:1;overflow-y:auto;-webkit-overflow-scrolling:touch;overscroll-behavior:contain}
+.month h2{margin:0;padding:16px 18px 6px;font-size:19px}
+.row{border-top:1px solid var(--line)}
+.day{min-height:84px;padding:5px 2px;text-align:center;min-width:0;border-radius:10px;display:block;align-self:stretch;vertical-align:top}
+button.day{display:flex;flex-direction:column;align-items:center;justify-content:flex-start}
+.day b{width:32px;height:32px;line-height:32px;border-radius:50%;font-size:18px;font-weight:600}
+.day.off b{color:var(--mut)}
+.day.today b{background:var(--coral);color:#fff}
+.day.on{background:var(--soft);box-shadow:inset 0 0 0 2px var(--main)}
+.day i{display:block;width:100%;margin-top:2px;padding:1px 3px;border-radius:5px;font-style:normal;font-size:11px;line-height:1.45;white-space:nowrap;overflow:hidden;background:var(--sky);color:#fff}
+.day i.h,.item u.h{background:var(--green)}
+.day i.b,.item u.b{background:#8A5A48}
+.day em{font-style:normal;font-size:11px;color:var(--mut)}
+#sheet{background:var(--card);border-radius:22px 22px 0 0;padding:14px 18px calc(16px + env(safe-area-inset-bottom));max-height:66%;overflow-y:auto;box-shadow:0 -6px 24px #0003}
+.head{display:flex;justify-content:space-between;align-items:center}
+.head h3{margin:0;font-size:19px}
+.head button{padding:6px 10px;color:var(--mut)}
+.item{display:flex;gap:10px;align-items:center;padding:5px 0}
+.item u{flex:none;width:5px;height:24px;border-radius:3px;background:var(--sky)}
+.item span{overflow-wrap:anywhere}
+.item small{color:var(--mut);margin-left:auto;white-space:nowrap}
+#list{margin:4px 0 10px;max-height:130px;overflow-y:auto}
+.empty{color:var(--mut)}
+.times{display:flex;gap:8px;margin:8px 0 12px}
+.times label{flex:1;min-width:0;background:var(--soft);border-radius:12px;padding:8px 12px;font-size:13px;color:var(--mut)}
+.times input{display:block;width:100%;padding:0;font-size:17px;color:var(--fg);border-radius:4px;min-height:26px;-webkit-appearance:none;appearance:none}
+.times button{background:var(--soft);padding:0 14px}
+.times button[aria-pressed=true]{background:var(--main);color:var(--onmain)}
+.warn{background:var(--soft);border-left:4px solid var(--coral);border-radius:8px;padding:10px 12px;margin-bottom:12px;overflow-wrap:anywhere;white-space:pre-line}
+/* 計時 */
+#timer{height:100%;overflow-y:auto;padding:18px 20px calc(20px + env(safe-area-inset-bottom));max-width:520px;margin:auto}
+#timer h1{text-align:center;font-size:21px;margin:0}
+.wheels{position:relative;display:flex;justify-content:center;gap:14px;margin:20px 0}
+.wheels:before{content:"";position:absolute;left:0;right:0;top:96px;height:48px;border-radius:14px;background:var(--soft)}
+.wheel{position:relative;width:84px;height:240px;overflow-y:auto;scroll-snap-type:y mandatory;scrollbar-width:none;overscroll-behavior:contain;
+ -webkit-mask-image:linear-gradient(transparent,#000 42%,#000 58%,transparent);mask-image:linear-gradient(transparent,#000 42%,#000 58%,transparent)}
+.wheel::-webkit-scrollbar{display:none}
+.wheel:before,.wheel:after{content:"";display:block;height:96px}
+.wheel div{height:48px;line-height:48px;text-align:center;font-size:29px;font-weight:600;scroll-snap-align:center;font-variant-numeric:tabular-nums}
+.unit{position:relative;align-self:center;font-size:17px;width:44px}
+.chips{display:flex;flex-wrap:wrap;gap:8px;margin:12px 0 22px}
+.chips button{background:var(--soft);padding:8px 15px;border-radius:18px}
+.chips button[aria-pressed=true]{background:var(--green);color:#fff}
+#timer p{text-align:center;color:var(--mut);font-size:13px;margin:12px 0 0}
+</style>
+</head>
+<body>
+<div id="note" role="status" hidden></div>
+
+<section id="cal" hidden>
+  <div class="top"><h1 id="title"></h1><small id="loading"></small><button id="today" type="button">今天</button></div>
+  <div class="week"><span>日</span><span>一</span><span>二</span><span>三</span><span>四</span><span>五</span><span>六</span></div>
+  <div id="months"></div>
+  <form id="sheet" hidden>
+    <div class="head"><h3 id="date"></h3><button id="close" type="button" aria-label="關閉">✕</button></div>
+    <div id="list"></div>
+    <input id="what" class="field" maxlength="100" placeholder="要加什麼行程？" autocomplete="off" enterkeyhint="done">
+    <div class="times">
+      <label id="fromBox">開始<input id="from" type="time"></label>
+      <label id="toBox">結束<input id="to" type="time"></label>
+      <button id="allday" type="button" aria-pressed="false">整天</button>
+    </div>
+    <div id="warn" class="warn" hidden></div>
+    <button id="add" class="main" disabled>加入行事曆</button>
+  </form>
+</section>
+
+<form id="timer" hidden>
+  <h1>計時提醒</h1>
+  <div class="wheels">
+    <div id="hours" class="wheel" tabindex="0" role="slider" aria-label="小時"></div><span class="unit">小時</span>
+    <div id="mins" class="wheel" tabindex="0" role="slider" aria-label="分鐘"></div><span class="unit">分鐘</span>
+  </div>
+  <input id="task" class="field" maxlength="60" placeholder="要提醒什麼？" autocomplete="off" enterkeyhint="done">
+  <div id="chips" class="chips"></div>
+  <button id="start" class="main" disabled></button>
+  <p>時間到用 LINE 通知，可能差一兩分鐘</p>
+</form>
+
+<script src="config.js"></script>
+<script charset="utf-8" src="https://static.line-scdn.net/liff/edge/2/sdk.js"></script>
+<script>
+'use strict';
+const $ = id => document.getElementById(id);
+const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text !== undefined) e.textContent = text; return e; };
+const DAY = 86400000, WEEK = '日一二三四五六';
+const pad = n => String(n).padStart(2, '0');
+// 日期一律用台灣時間，內部以 UTC 午夜代表一天
+const ymd = t => new Date(t).toISOString().slice(0, 10);
+const nowTw = () => new Date(Date.now() + 8 * 3600000);
+const todayKey = () => ymd(nowTw());
+
+let noteTimer;
+function note(text, stay) {
+  clearTimeout(noteTimer);
+  $('note').textContent = text; $('note').hidden = !text;
+  if (text && !stay) noteTimer = setTimeout(() => { $('note').hidden = true; }, 3000);
+}
+
+/* ---------- 和 Apps Script 溝通 ---------- */
+let ready;
+async function api(action, data) {
+  await ready;
+  const token = liff.getIDToken();
+  if (!token) throw new Error('讀不到 LINE 登入資料，請關掉再重新打開。');
+  let res;
+  try {
+    // 不設 Content-Type，才不會多一次跨網域檢查
+    res = await (await fetch(CONFIG.api, { method: 'POST', body: JSON.stringify(Object.assign({ page: action, token: token }, data)) })).json();
+  } catch (err) {
+    throw new Error('連不上機器人，請再試一次。');
+  }
+  if (res.error) throw new Error(res.error);
+  return res;
+}
+const newId = () => Array.from(crypto.getRandomValues(new Uint8Array(12)), b => b.toString(16).padStart(2, '0')).join('');
+
+/* ---------- 月曆 ---------- */
+const events = {};          // 'yyyy-mm-dd' → [{title, time, kind}]
+const loaded = {};          // 'yyyy-mm' → loading / done
+let picked = null, force = false, rid = newId();
+
+function monthKey(i) { const n = nowTw(); return ymd(Date.UTC(n.getUTCFullYear(), n.getUTCMonth() + i, 1)).slice(0, 7); }
+
+function drawMonth(key) {
+  const [y, m] = key.split('-').map(Number), first = Date.UTC(y, m - 1, 1), n = new Date(Date.UTC(y, m, 0)).getUTCDate();
+  const box = el('div', 'month'); box.dataset.key = key;
+  box.append(el('h2', '', m === 1 ? y + ' 年 1 月' : m + ' 月'));
+  const lead = new Date(first).getUTCDay();
+  for (let at = -lead; at < n; at += 7) {
+    const row = el('div', 'row');
+    for (let i = 0; i < 7; i++) {
+      const d = at + i;
+      if (d < 0 || d >= n) { row.append(el('div', 'day')); continue; }
+      const date = ymd(first + d * DAY), b = el('button', 'day' + (i % 6 ? '' : ' off') + (date === todayKey() ? ' today' : ''));
+      b.type = 'button'; b.dataset.date = date;
+      b.onclick = () => pick(date);
+      row.append(b);
+    }
+    box.append(row);
+  }
+  box.querySelectorAll('button.day').forEach(fillDay);
+  return box;
+}
+
+function fillDay(b) {
+  const list = events[b.dataset.date] || [], day = Number(b.dataset.date.slice(8));
+  b.replaceChildren(el('b', '', day));
+  list.slice(0, 2).forEach(e => b.append(el('i', e.kind, e.title)));
+  if (list.length > 2) b.append(el('em', '', '還有 ' + (list.length - 2)));
+  b.setAttribute('aria-label', b.dataset.date.slice(5).replace('-', ' 月 ') + ' 日，' + (list.length ? list.length + ' 個行程' : '沒有行程'));
+}
+
+/** 一次讀三個月，減少等待 */
+async function loadAround(key) {
+  const [y, m] = key.split('-').map(Number);
+  const keys = [0, 1, 2].map(i => ymd(Date.UTC(y, m - 1 + i, 1)).slice(0, 7)).filter(k => !loaded[k]);
+  if (!keys.length) return;
+  keys.forEach(k => { loaded[k] = 'loading'; });
+  $('loading').textContent = '讀取行程中…';
+  const [ly, lm] = keys[keys.length - 1].split('-').map(Number);
+  try {
+    const got = await api('events', { from: keys[0] + '-01', to: ymd(Date.UTC(ly, lm, 1)) });
+    keys.forEach(k => { Object.keys(events).filter(d => d.startsWith(k)).forEach(d => delete events[d]); loaded[k] = 'done'; });
+    got.days.forEach(d => { if (keys.includes(d.date.slice(0, 7))) (events[d.date] = events[d.date] || []).push(d); });
+    document.querySelectorAll('button.day').forEach(b => { if (keys.includes(b.dataset.date.slice(0, 7))) fillDay(b); });
+    if (picked) drawList();
+  } catch (err) {
+    keys.forEach(k => { delete loaded[k]; });
+    note(err.message);
+  }
+  if (!Object.values(loaded).includes('loading')) $('loading').textContent = '';
+}
+
+function onScroll() {
+  const top = $('months').getBoundingClientRect().top + 60;
+  let cur = null;
+  for (const m of document.querySelectorAll('.month')) { if (m.getBoundingClientRect().top <= top) cur = m; else break; }
+  const key = (cur || document.querySelector('.month')).dataset.key, [y, m] = key.split('-').map(Number);
+  $('title').textContent = y === nowTw().getUTCFullYear() ? m + ' 月' : y + ' 年 ' + m + ' 月';
+  clearTimeout(onScroll.t);
+  onScroll.t = setTimeout(() => loadAround(key), 250);
+}
+
+function goToday(smooth) {
+  const b = document.querySelector('[data-date="' + todayKey() + '"]');
+  if (b) $('months').scrollTo({ top: b.closest('.month').offsetTop - $('months').offsetTop, behavior: smooth ? 'smooth' : 'auto' });
+}
+
+function resetForm() { force = false; rid = newId(); $('warn').hidden = true; $('add').textContent = '加入行事曆'; }
+
+function pick(date) {
+  document.querySelectorAll('.day.on').forEach(b => b.classList.remove('on'));
+  const b = document.querySelector('[data-date="' + date + '"]');
+  b.classList.add('on');
+  picked = date;
+  const n = nowTw(), h = date === todayKey() ? Math.min(n.getUTCHours() + 1, 23) : 9;
+  $('from').value = pad(h) + ':00'; $('to').value = h === 23 ? '23:59' : pad(h + 1) + ':00';
+  $('date').textContent = Number(date.slice(5, 7)) + '/' + Number(date.slice(8)) + '（' + WEEK[new Date(date).getUTCDay()] + '）';
+  resetForm(); drawList();
+  $('sheet').hidden = false;
+  check();
+  requestAnimationFrame(() => b.scrollIntoView({ block: 'nearest', behavior: 'smooth' }));
+}
+
+function drawList() {
+  const list = events[picked] || [], done = loaded[picked.slice(0, 7)] === 'done';
+  $('list').replaceChildren(...(list.length ? list.map(e => {
+    const d = el('div', 'item'); d.append(el('u', e.kind), el('span', '', e.title), el('small', '', e.time)); return d;
+  }) : [el('div', 'empty', done ? '這天沒有行程' : '讀取行程中…')]));
+}
+
+const allDay = () => $('allday').getAttribute('aria-pressed') === 'true';
+function check() { $('add').disabled = !$('what').value.trim() || (!allDay() && !($('from').value && $('to').value > $('from').value)); }
+
+async function addEvent(e) {
+  e.preventDefault();
+  if ($('add').disabled) return;
+  const date = picked, text = $('add').textContent;
+  $('what').blur();
+  $('add').disabled = true; $('add').textContent = '加入中…';
+  try {
+    const got = await api('add', { id: rid, title: $('what').value.trim(), date: date, from: $('from').value, to: $('to').value, allDay: allDay(), force: force });
+    if (got.conflict) {
+      $('warn').textContent = '這個時間已經有行程：\n' + got.conflict.join('\n');
+      $('warn').hidden = false; force = true; rid = newId();
+      $('add').textContent = '還是要加入'; check();
+      return;
+    }
+    $('what').value = '';
+    resetForm(); check();
+    note('已加入行事曆');
+    delete loaded[date.slice(0, 7)];
+    loadAround(date.slice(0, 7));
+  } catch (err) {
+    $('add').textContent = text; check();
+    note(err.message);
+  }
+}
+
+function startCalendar() {
+  $('cal').hidden = false;
+  for (let i = -12; i <= 24; i++) $('months').append(drawMonth(monthKey(i)));
+  goToday(); onScroll();
+  $('months').addEventListener('scroll', onScroll, { passive: true });
+  $('today').onclick = () => goToday(true);
+  $('close').onclick = () => { $('sheet').hidden = true; picked = null; document.querySelectorAll('.day.on').forEach(b => b.classList.remove('on')); };
+  $('allday').onclick = () => {
+    $('allday').setAttribute('aria-pressed', String(!allDay()));
+    $('fromBox').hidden = $('toBox').hidden = allDay(); resetForm(); check();
+  };
+  $('from').onchange = () => {
+    const [h, m] = $('from').value.split(':').map(Number);
+    if (!isNaN(h)) $('to').value = h >= 23 ? '23:59' : pad(h + 1) + ':' + pad(m);
+    resetForm(); check();
+  };
+  $('to').onchange = () => { resetForm(); check(); };
+  $('what').oninput = check;
+  $('sheet').onsubmit = addEvent;
+}
+
+/* ---------- 計時滾輪 ---------- */
+function wheel(box, n, value) {
+  for (let i = 0; i < n; i++) box.append(el('div', '', i));
+  const get = () => Math.max(0, Math.min(n - 1, Math.round(box.scrollTop / 48)));
+  const show = () => { box.setAttribute('aria-valuenow', get()); label(); };
+  box.setAttribute('aria-valuemin', 0); box.setAttribute('aria-valuemax', n - 1);
+  box.addEventListener('scroll', show, { passive: true });
+  box.addEventListener('click', e => { if (e.target !== box) box.scrollTo({ top: Number(e.target.textContent) * 48, behavior: 'smooth' }); });
+  box.addEventListener('keydown', e => {
+    const step = { ArrowUp: -1, ArrowDown: 1 }[e.key];
+    if (step) { e.preventDefault(); box.scrollTop = (get() + step) * 48; }
+  });
+  box.scrollTop = value * 48;
+  return get;
+}
+let getH = () => 0, getM = () => 0;
+const minutes = () => getH() * 60 + getM();
+function label() {
+  if ($('start').dataset.busy) return;
+  const h = getH(), m = getM();
+  $('start').textContent = h || m ? (h ? h + ' 小時 ' : '') + (m ? m + ' 分鐘' : '') + '後提醒我' : '請選時間';
+  $('start').disabled = !minutes() || !$('task').value.trim();
+  document.querySelectorAll('#chips button').forEach(b => b.setAttribute('aria-pressed', String(b.textContent === $('task').value.trim())));
+}
+function drawChips(list) {
+  $('chips').replaceChildren(...list.slice(0, 8).map(t => { const b = el('button', '', t); b.type = 'button'; b.onclick = () => { $('task').value = t; label(); }; return b; }));
+  label();
+}
+async function startTimer() {
+  $('timer').hidden = false;
+  getH = wheel($('hours'), 24, 0); getM = wheel($('mins'), 60, 10);
+  $('task').oninput = label;
+  drawChips(['關火', '收衣服', '洗米', '關魚缸', '吃藥', '倒垃圾']);
+  $('timer').onsubmit = async e => {
+    e.preventDefault();
+    if ($('start').disabled) return;
+    $('task').blur();
+    $('start').dataset.busy = '1'; $('start').disabled = true; $('start').textContent = '設定中…';
+    try {
+      const got = await api('timer', { id: rid, minutes: minutes(), title: $('task').value.trim() });
+      $('start').textContent = '設定好了';
+      note(got.time + ' 會用 LINE 提醒你', true);
+      setTimeout(() => { if (liff.isInClient()) liff.closeWindow(); }, 1500);
+    } catch (err) {
+      delete $('start').dataset.busy; label();
+      note(err.message);
+    }
+  };
+  try { drawChips((await api('titles')).titles); } catch (err) { note(err.message); }
+}
+
+/* ---------- 開始 ---------- */
+function wantedPage() {
+  const q = new URLSearchParams(location.search);
+  const inner = new URLSearchParams((q.get('liff.state') || '').replace(/^[^?]*\?/, ''));
+  return q.get('p') || inner.get('p') || 'cal';
+}
+// 鍵盤打開時，把畫面縮到看得到的高度
+if (window.visualViewport) visualViewport.addEventListener('resize', () => { document.body.style.height = visualViewport.height + 'px'; window.scrollTo(0, 0); });
+
+if (typeof CONFIG === 'undefined' || typeof liff === 'undefined') {
+  note(typeof CONFIG === 'undefined' ? '還沒有放上 config.js' : '載入 LINE 元件失敗，請檢查網路後重新打開。', true);
+} else {
+  const page = wantedPage(); // 要在 liff.init 之前讀
+  ready = liff.init({ liffId: CONFIG.liffId }).then(() => {
+    if (!liff.isLoggedIn()) { liff.login({ redirectUri: location.href }); return new Promise(() => {}); }
+  });
+  ready.catch(() => note('LINE 登入失敗，請關掉再重新打開。', true));
+  if (page === 'timer') startTimer(); else startCalendar();
+}
+</script>
+</body>
+</html>
