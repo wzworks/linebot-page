@@ -88,11 +88,18 @@
     try { const got = await Store.legs(need, part => { if (S.trip !== t) return; t.legs = Object.assign(t.legs || {}, part); if (S.view === 'trip' && !layer.firstChild) { t.days.forEach(flow); render(); } }); if (!Object.keys(got).length || S.trip !== t) return; t.legs = Object.assign(t.legs || {}, got); t.days.forEach(flow); save(); if (S.view === 'trip' && !layer.firstChild) render(); } catch (e) { /* 查不到就留著估計 */ }
   }
 
+  /* ---- 深色和淺色 ---- */
+  const nowDark = () => { const t = document.documentElement.dataset.theme; return t ? t === 'dark' : matchMedia('(prefers-color-scheme:dark)').matches; };
+  /** 按一下就換，一定看得出變化。沒按過就跟著裝置 */
+  function themeBtn(cls) {
+    const to = nowDark() ? 'light' : 'dark';
+    return btn(to === 'dark' ? '深色' : '淺色', () => { document.documentElement.dataset.theme = to; keepSize('trip_theme', to); shut(); render(); }, 'b2 min ' + cls, { 'aria-label': to === 'dark' ? '換成深色' : '換成淺色' });
+  }
+
   /* ---- 我的旅行 ---- */
   function home() {
-    const dark = document.documentElement.dataset.theme, next = { undefined: 'dark', dark: 'light', light: '' };
     return h('div', { class: 'wrap' },
-      h('div', { class: 'bar' }, h('h1', {}, '我的旅行'), h('button', { type: 'button', class: 'chip', 'aria-label': '外觀，現在是' + ({ dark: '深色', light: '淺色' }[dark] || '跟著裝置'), onclick: () => { const n = next[dark]; if (n) document.documentElement.dataset.theme = n; else delete document.documentElement.dataset.theme; try { n ? localStorage.setItem('trip_theme', n) : localStorage.removeItem('trip_theme'); } catch (e) { /* 不能存也能換 */ } render(); } }, { dark: '深色', light: '淺色' }[dark] || '跟著裝置')),
+      h('div', { class: 'bar' }, h('h1', {}, '我的旅行'), themeBtn('')),
       S.trips.map((t, i) => {
         const n = gapDays(iso(new Date()), t.start), m = gapDays(iso(new Date()), t.end);
         return h('button', { type: 'button', class: 'trip', onclick: () => open(t.trip_id) }, cover(t.place, i ? 112 : 220), h('div', {}, h('h2', {}, t.title), h('p', { class: 'mut' }, `${md(t.start)}（${wd(t.start)}）到 ${md(t.end)}（${wd(t.end)}）・${m < 0 ? '已經結束' : n > 0 ? '還有 ' + n + ' 天' : '旅行中'}`)));
@@ -269,7 +276,7 @@
     Drag(cols, drop, swap);
     const tip = h('p', { class: 'mut sm', style: 'margin-top:10px' }, '往右滑看後面幾天。按住景點拖拉可以換順序或換天，拉日期旁的點點可以整天對調。');
     const show = has && !S.noMap, toggle = () => { S.noMap = !S.noMap; keepSize('trip_nomap', S.noMap ? '1' : ''); render(); };
-    const tools = h('div', { style: 'display:flex;gap:8px' }, big && has && btn(show ? '關掉地圖' : '打開地圖', toggle, 'b2 min'), btn('住宿', stay, 'b2 min'), btn('更多', more, 'b2 min'));
+    const tools = h('div', { style: 'display:flex;gap:8px' }, big && has && btn(show ? '關掉地圖' : '打開地圖', toggle, 'b2 min'), big && themeBtn(''), btn('住宿', stay, 'b2 min'), btn('更多', more, 'b2 min'));
     queueMicrotask(() => { cols.scrollLeft = ox; const b = app.querySelector('.board'); if (b) b.scrollTop = oy; if (py) scrollTo(0, py); if (show) drawMap(gl, big, s => { render(); requestAnimationFrame(() => reveal(s.stop_id)); }, big ? { top: 100, bottom: 60, left: 44, right: 56 } : null); });
     if (!big) return [h('div', { class: 'hero' }, cover(t.place, 126), h('div', {}, h('button', { type: 'button', class: 'back', onclick: home }, '我的旅行'), h('h1', {}, t.title), h('p', { class: 'sm' }, `${md(t.start)} 到 ${md(t.end)}・${goText(t.settings.transport)}`))),
       h('div', { class: 'wrap page' }, show && h('section', { class: 'mapcard' }, mapTabs(render), h('div', { class: 'mapin', style: S.mapH ? `height:${S.mapH}px` : null }, gl), sizer(false), sel && h('div', { class: 'mapinfo' }, info(sel)), h('div', { class: 'pair' }, btn('放大地圖', full, 'b2 min'), btn('關掉地圖', toggle, 'b2 min'))),
@@ -365,6 +372,7 @@
   function more() {
     const t = S.trip, name = h('input', { class: 'field', id: 'm_name', value: t.title, maxlength: 30, 'aria-label': '旅行名稱' });
     sheet('這趟旅行', h('div', { style: 'margin-top:14px' }, name), btn('儲存名稱', () => { if (name.value.trim()) { t.title = name.value.trim(); save(); } shut(); render(); }, '', { style: 'width:100%;margin-top:10px' }), btn('重新挑景點', () => go('pick', { addTo: null, style: '', kind: '' }), 'b2', { style: 'width:100%;margin-top:10px' }),
+      !wide.matches && h('div', { class: 'bar', style: 'margin-top:10px' }, h('span', {}, '畫面顏色'), themeBtn('')),
       btn('刪除這趟旅行', () => sheet('刪除這趟旅行？', h('p', {}, `「${t.title}」的安排會全部刪除，不能復原。`), h('div', { class: 'pair', style: 'margin-top:18px' }, btn('先不要', shut, 'b2'), btn('刪除', async () => { shut(); try { await Store.remove(t.trip_id); S.trips = await Store.list(); go('home'); toast('已刪除'); } catch (e) { toast(e.message); } }, 'red'))), 'red', { style: 'width:100%;margin-top:10px' }));
   }
 
@@ -403,7 +411,7 @@
   const hot = window.claude && window.claude.hot; // 預覽頁更新時，填到一半的表單還在
   if (hot && hot.snapshot) hot.snapshot(() => ({ form: S.view === 'new' ? S.form : null }));
   if (hot && hot.ready) hot.ready(d => { if (d && d.form) { S.form = d.form; S.view = 'new'; render(); } });
-  [wide, matchMedia('(prefers-color-scheme:dark)')].forEach(q => q.addEventListener('change', () => { if (S.view === 'trip' && !layer.firstChild) render(); }));
+  [wide, matchMedia('(prefers-color-scheme:dark)')].forEach(q => q.addEventListener('change', () => { if (/trip|home/.test(S.view) && !layer.firstChild) render(); }));
   (async () => {
     try { await Store.start(); S.trips = await Store.list(); if (Store.demo()) Find.towns().then(l => { TripMap.towns = l; }).catch(() => {}); if (!S.form || S.view !== 'new') render(); if (location.hash === '#demo') { S.form = null; form(); await create(h('p')); build(true); } }
     catch (e) { app.replaceChildren(h('div', { class: 'wrap' }, h('h1', {}, '打不開'), h('p', { class: 'mut', style: 'margin:10px 0 18px' }, e.message || '請重新整理。'), btn('再試一次', () => location.reload()))); }
