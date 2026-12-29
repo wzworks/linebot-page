@@ -42,7 +42,7 @@ const file = path.join(to, 'index.json'), index = fs.existsSync(file) ? JSON.par
       l.sort((a, b) => (!!b.guide - !!a.guide) || ((b.confidence === 'confirmed') - (a.confidence === 'confirmed')) || b.fame - a.fame);
       const keep = l.filter(p => p.confidence === 'confirmed').slice(0, 420).concat(l.filter(p => p.confidence !== 'confirmed').slice(0, 100));
       if (keep.length < 25) throw new Error('只有 ' + keep.length + ' 個，不更新');
-      keep.forEach(p => { p.lat = +p.lat.toFixed(5); p.lng = +p.lng.toFixed(5); p.about = tw((p.about || '').slice(0, 160)); p.name = tw(p.name); });
+      keep.forEach(p => { p.lat = +p.lat.toFixed(5); p.lng = +p.lng.toFixed(5); p.about = tw((p.about || '').slice(0, 160)); p.name = tw(p.name).replace(/裡/g, '里').replace(/鬆/g, '松').replace(/佔/g, '占'); }); // 地名裡這三個字幾乎都是轉錯的
       fs.writeFileSync(path.join(to, id + '.json'), JSON.stringify(keep));
       const row = { file: id + '.json', name: zh.split(',')[0], names: [en.toLowerCase()].concat(zh.split(',')).map(x => x.replace(/台/g, '臺')), lat, lng, country, timezone, r, updated: new Date().toISOString().slice(0, 10), count: keep.length };
       if (old) Object.assign(old, row); else index.push(row);

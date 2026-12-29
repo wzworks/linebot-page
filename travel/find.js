@@ -214,14 +214,16 @@ var Find = (function () {
   /** 地圖資料有時會連到團體、事故或已經不在的東西，這些不是景點 */
   function isSight(p) {
     if (p.fame === null) return true; // 台灣用的是觀光署的景點，不用再挑
-    return !/(事故|事件|空難|慘案|襲擊)$|真理教|アレフ|暴力團|火葬場|斎場|殯儀|天皇$|文化財$/.test(p.name) && !/アレフ|火葬場|斎場|天皇$/.test(p.local_name || '') &&
-      !/^(宗教)?(團體|团体|組織|组织)|^(新興|新)?宗教|宗教法人|^教[派團団]|^.{0,4}(事故|慘案|惨案)|存在した|^かつて|^(公司|企業|政黨|人物|家族|消歧|維基)/.test(p.about || '');
+    return !/(事故|事件|空難|慘案|襲擊)$|真理教|アレフ|暴力團|火葬場|斎場(?!御嶽)|殯儀|三十六景$|幸福科學|高[臺台]教|民間信仰|天皇$|文化財$/.test(p.name) && !/アレフ|火葬場|斎場(?!御嶽)|天皇$/.test(p.local_name || '') &&
+      !/^(宗教)?(團體|团体|組織|组织)|^(新興|新)?宗教|宗教法人|^教[派團団]|^.{0,4}(事故|慘案|惨案)|存在した|^かつて|^(公司|企業|政黨|人物|家族|消歧)|^.{0,12}(畫家|画家|畫僧|選手|運動員|作家|詩人|歌手|政治家|武將|浮世繪|浮世絵|信仰)(?!.{0,8}(館|故居|紀念|墓|家|園))/.test(p.about || '');
   }
 
   /** 先用程式選出約 n 個送給 AI，同一類不會太多 */
   function shortlist(list, trip, c, n) {
     var word = String(trip.place || '').replace(/台/g, '臺').replace(/[縣市鄉鎮區]$/, '');
-    var s = trip.settings, want = s.interests, used = {}, first = s.experience === 'first', pool = list.filter(isSight), out = [];
+    var s = trip.settings, want = s.interests, used = {}, first = s.experience === 'first', seen = {}, out = [], pool = list.filter(isSight).sort(function (a, b) { return (b.guide ? 99 : 0) + (b.fame || 0) - (a.guide ? 99 : 0) - (a.fame || 0); }).filter(function (p) { // 同名又很近的是同一個地方
+      var o = seen[p.name]; if (o && km(o, p) < 1.5) return false; seen[p.name] = p; return true;
+    });
     pool.forEach(function (p) {
       p._s = (p.confidence === 'confirmed' ? 4 : 0) + (p.about ? 2 : 0) + (p.hours ? 1.5 : 0) - km(p, c) / Math.max(7, (c.far || 0) / 2.5) + (p.fame === null && word.length > 1 && p.name.replace(/台/g, '臺').indexOf(word) === 0 ? 1 : 0) + (want.indexOf(p.kind) >= 0 ? 5 : 0) + (p.tags || []).filter(function (t) { return want.indexOf(t) >= 0; }).length * 1.5;
       if (p.fame !== null && /圖書館|図書館|图书馆|大學|大学|天文臺|天文台|研究|教會|教会/.test(p.name) && p.fame < 15) p._s -= 4; // 不是一般人會特地去玩的
