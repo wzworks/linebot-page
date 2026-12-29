@@ -17,6 +17,9 @@ jobs:
     timeout-minutes: 240
     steps:
       - uses: actions/checkout@v4
+      # 台灣景點有名的程度，一年查一次就夠（刪掉 fame-tw.json 會重查）
+      - continue-on-error: true
+        run: test -f travel/tools/fame-tw.json || timeout 1800 node travel/tools/build-fame.js travel/data/tw travel/tools/fame-tw.json
       - env:
           CITIES: ${{ inputs.cities }}
         run: npm i --no-save --silent opencc-js && timeout 13000 node travel/tools/build-world.js travel/data/world $CITIES
@@ -24,7 +27,7 @@ jobs:
         run: |
           git config user.name github-actions
           git config user.email github-actions@users.noreply.github.com
-          git add travel/data/world
+          git add travel/data travel/tools
           git diff --cached --quiet && exit 0
           git commit -m '更新國外熱門城市景點'
           git pull --rebase origin main && git push

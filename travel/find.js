@@ -14,6 +14,11 @@ var Find = (function () {
   async function where(place) {
     var home = await inTaiwan(place.trim()).catch(function () { return null; }); if (home) return home;
     if (CONFIG.api === '') { if (/^(京都|kyoto)/i.test(place.trim())) return { lat: 35.0116, lng: 135.7681, name: '京都', country: 'JP', timezone: 'Asia/Tokyo' }; throw new Error('預覽版只能查台灣各地和京都，因為它連不到國外的資料。裝好的正式版可以查其他地方。'); }
+    var big = { 瑞士: 'CH', 日本: 'JP', 韓國: 'KR', 南韓: 'KR', 泰國: 'TH', 越南: 'VN', 美國: 'US', 美國國家公園: 'US', 國家公園: 'US', 馬來西亞: 'MY', 冰島: 'IS' }[place.trim().replace(/美国/, '美國')];
+    if (big) { // 國家太大，一次排不完
+      var some = (await get('data/world/index.json').catch(function () { return []; })).filter(function (x) { return x.country === big; }).map(function (x) { return x.name; });
+      if (some.length) throw new Error('「' + place.trim() + '」範圍太大，請選一個地方，例如：' + some.slice(0, 12).join('、') + '。');
+    }
     var ready = await famous(place); if (ready) return ready;
     var name = place.trim(), tries = [name, name.replace(/(縣|市|鄉|鎮|區)$/, '')];
     for (var i = 0; i < tries.length; i++) {
@@ -33,7 +38,7 @@ var Find = (function () {
   /** 事先整理好的熱門城市。用名稱找，或離目的地 8 公里內 */
   async function famous(place, c) {
     var l = await get('data/world/index.json').catch(function () { return []; }), n = (place || '').trim().toLowerCase().replace(/台/g, '臺').replace(/(市|府|縣)$/, '');
-    return l.filter(function (x) { return c ? km(x, c) < 8 : x.names.indexOf(n) >= 0; })[0] || null;
+    return l.filter(function (x) { return c ? km(x, c) < Math.max(8, (x.r || 0) / 2) : x.names.indexOf(n) >= 0; })[0] || null;
   }
 
   /** 先用自己的地名表找台灣的縣市、鄉鎮和景點名稱 */
@@ -82,9 +87,9 @@ var Find = (function () {
     if (p.top > 3000) warn.push('高山步道，先查入山申請');
     if (p.town === '秀林鄉') warn.push('先看太魯閣或林業署公告');
     if (k !== 'hike' && !p.open && !/每[日天]開放$|全天/.test(p.when || '') && INDOOR.test(p.name)) warn.push(p.when && p.when.length < 40 ? p.when : '開放時間待確認');
-    return { place_id: p.id, name: p.name, lat: p.lat, lng: p.lng, kind: k, styles: [], tags: tagsOf(p.name + (p.tags || []).join('') + (p.text || '')), minutes: p.min || (k === 'hike' ? 120 : 60), reason: '', about: p.text || '', hours: p.open ? { open: p.open[0], close: p.open[1] } : null,
+    return { place_id: p.id, name: p.name, lat: p.lat, lng: p.lng, kind: k, styles: !p.fame ? [] : p.fame >= 7 ? ['classic'] : ['niche'], tags: tagsOf(p.name + (p.tags || []).join('') + (p.text || '')), minutes: p.min || (k === 'hike' ? 120 : 60), reason: '', about: p.text || '', hours: p.open ? { open: p.open[0], close: p.open[1] } : null,
       caution: warn.join('・'), sources: src, confidence: k === 'hike' && !(p.level && p.level <= 2) ? 'unsure' : 'confirmed',
-      group: /寺|廟|宮$|教堂|慈惠堂/.test(p.name) ? 'worship' : undefined, details: k === 'hike' ? { level: p.level || null, length: p.len || '', top: p.top || null, days: p.days || 1, season: p.season || '' } : undefined, fame: null };
+      group: /寺|廟|宮$|教堂|慈惠堂/.test(p.name) ? 'worship' : undefined, details: k === 'hike' ? { level: p.level || null, length: p.len || '', top: p.top || null, days: p.days || 1, season: p.season || '' } : undefined, fame: null, known: p.fame || 0 };
   }
   function tagsOf(s) {
     return [['heritage', /寺|廟|宮|神社|古蹟|歷史|教堂|城|遺址|temple|shrine|castle/i], ['nature', /海|湖|山|瀑布|森林|公園|花|溪|濕地|garden|park/i], ['snack', /市場|夜市|小吃|老街|market/i], ['shop', /市場|老街|商圈|文創|shopping/i], ['cafe', /咖啡|cafe|café/i], ['photo', /日出|夕陽|觀景|瞭望|夜景|展望|view/i]].filter(function (x) { return x[1].test(s); }).map(function (x) { return x[0]; });
@@ -168,7 +173,7 @@ var Find = (function () {
     var near = got[1].filter(function (w) { return !w.lat || km(w, c) < 60; }), list = down ? fromGuide(near, day) : fromOsm(got[0], day);
     if (down && !list.length) throw new Error('查國外景點的免費服務現在太忙，沒有回應。請過幾分鐘再按一次「找景點」。');
     if (down) notes.push('開放地圖現在太忙，先用旅遊指南的景點，小眾景點會比較少'); else join(list, near, day);
-    list = list.filter(function (p) { return !/天皇$|文化財$|世界遺産|構成資産|跡地$/.test(p.local_name + '\n' + p.name) && !/天皇$|文化財$/.test(p.name); });
+    list = list.filter(function (p) { return isSight(p) && !/世界遺産|構成資産|跡地$/.test(p.local_name + '\n' + p.name); });
     list.sort(function (a, b) { return !!b.guide - !!a.guide || !!b.q - !!a.q || km(a, c) - km(b, c); });
     await wiki(list, day, o.wiki).catch(function (e) { if (o.rounds) throw e; notes.push('維基資料暫時連不上，小眾景點會比較少'); });
     list.forEach(style); return list;
@@ -206,13 +211,21 @@ var Find = (function () {
     p.styles = p.guide && p.fame >= 8 || p.fame >= 15 ? ['classic'] : p.guide || p.fame >= 4 ? ['niche'] : ['hidden', 'niche'];
   }
 
+  /** 地圖資料有時會連到團體、事故或已經不在的東西，這些不是景點 */
+  function isSight(p) {
+    if (p.fame === null) return true; // 台灣用的是觀光署的景點，不用再挑
+    return !/(事故|事件|空難|慘案|襲擊)$|真理教|アレフ|暴力團|火葬場|斎場|殯儀|天皇$|文化財$/.test(p.name) && !/アレフ|火葬場|斎場|天皇$/.test(p.local_name || '') &&
+      !/^(宗教)?(團體|团体|組織|组织)|^(新興|新)?宗教|宗教法人|^教[派團団]|^.{0,4}(事故|慘案|惨案)|存在した|^かつて|^(公司|企業|政黨|人物|家族|消歧|維基)/.test(p.about || '');
+  }
+
   /** 先用程式選出約 n 個送給 AI，同一類不會太多 */
   function shortlist(list, trip, c, n) {
     var word = String(trip.place || '').replace(/台/g, '臺').replace(/[縣市鄉鎮區]$/, '');
-    var s = trip.settings, want = s.interests, used = {}, first = s.experience === 'first', pool = list.slice(), out = [];
+    var s = trip.settings, want = s.interests, used = {}, first = s.experience === 'first', pool = list.filter(isSight), out = [];
     pool.forEach(function (p) {
-      p._s = (p.confidence === 'confirmed' ? 4 : 0) + (p.about ? 2 : 0) + (p.hours ? 1.5 : 0) - km(p, c) / 7 + (p.fame === null && word.length > 1 && p.name.replace(/台/g, '臺').indexOf(word) === 0 ? 4 : 0) + (want.indexOf(p.kind) >= 0 ? 5 : 0) + (p.tags || []).filter(function (t) { return want.indexOf(t) >= 0; }).length * 1.5;
+      p._s = (p.confidence === 'confirmed' ? 4 : 0) + (p.about ? 2 : 0) + (p.hours ? 1.5 : 0) - km(p, c) / Math.max(7, (c.far || 0) / 2.5) + (p.fame === null && word.length > 1 && p.name.replace(/台/g, '臺').indexOf(word) === 0 ? 1 : 0) + (want.indexOf(p.kind) >= 0 ? 5 : 0) + (p.tags || []).filter(function (t) { return want.indexOf(t) >= 0; }).length * 1.5;
       if (p.fame !== null && /圖書館|図書館|图书馆|大學|大学|天文臺|天文台|研究|教會|教会/.test(p.name) && p.fame < 15) p._s -= 4; // 不是一般人會特地去玩的
+      if (p.fame === null) p._s += first ? (p.known ? 2 + Math.min(p.known, 20) / 2 : 0) : p.known >= 12 ? -1 : p.known ? 3 : 0;
       if (p.fame !== null) p._s += first ? Math.min(p.fame, 48) / 4 + (p.guide ? 3 : 0) : p.fame >= 15 ? -3 : p.fame > 0 ? 3 : 0;
     });
     pool.sort(function (a, b) { return b._s - a._s; });
@@ -220,7 +233,7 @@ var Find = (function () {
       var g = p.kind !== 'sight' ? p.kind : p.group || 'other'; if ((used[g] || 0) >= n * (cap[g] || 0.45) * (part || 1)) return false;
       used[g] = (used[g] || 0) + 1; out.push(p); return true;
     };
-    var quiet = pool.filter(function (p) { return p.styles.indexOf('classic') < 0 && p.fame !== null; }).slice(), q = 0;
+    var quiet = pool.filter(function (p) { return p.styles.indexOf('classic') < 0 && (p.fame !== null || p.known > 0); }).slice(), q = 0;
     quiet.some(function (p) { if (take(p, first ? 0.4 : 0.7)) q++; return q >= n * 0.4; }); // 一定保留小眾的名額
     pool.some(function (p) { if (out.indexOf(p) < 0) take(p); return out.length >= n; });
     // 有名和小眾的穿插著排：第一次去時有名的多一點。沒有 AI 時會直接照這個順序用
@@ -244,8 +257,8 @@ var Find = (function () {
       } else if (CONFIG.api === '') { // 預覽版：事先整理好的京都資料
         list = await get('data/preview/kyoto.json');
       } else {
-        var car = go.indexOf('car') >= 0, ready = c.file ? c : await famous('', c), all = ready && await get('data/world/' + ready.file).catch(function () { return null; });
-        if (all) { list = all.filter(function (p) { return km(p, c) < (car ? 20 : 13); }); out.updated = ready.updated; if (!c.timezone) out.timezone = ready.timezone; } else list = await abroad(c, trip.place, car ? 20 : 12, day, notes);
+        var car = go.indexOf('car') >= 0, far, ready = c.file ? c : await famous('', c), all = ready && await get('data/world/' + ready.file).catch(function () { return null; });
+        if (all) { far = ready.r || (car ? 20 : 13); c = Object.assign({ far: far }, c); list = all.filter(function (p) { return km(p, c) < far; }); out.updated = ready.updated; if (!c.timezone) out.timezone = ready.timezone; } else list = await abroad(c, trip.place, car ? 20 : 12, day, notes);
       }
       if (!list.length) throw new Error('這個地方在公開資料裡找不到景點，請換成附近比較大的城市。');
       out.places = shortlist(list, trip, c, 110); return out;

@@ -23,6 +23,7 @@ function openTime(x) {
   if (times[x.AttractionID]) return times[x.AttractionID];
   const m = /^(?:每日|每天)開放?\s*(\d{1,2}:\d\d)\s*[-~～－至到]+\s*(\d{1,2}:\d\d)$/.exec(text(x.ServiceTimeInfo, 60)); return m ? [m[1].padStart(5, '0'), m[2].padStart(5, '0')] : null;
 }
+const fameFile = path.join(__dirname, 'fame-tw.json'), fame = fs.existsSync(fameFile) ? JSON.parse(fs.readFileSync(fameFile, 'utf8')) : {}; // 有名的程度，由 build-fame.js 整理
 const out = {}, box = c => out[c] = out[c] || { places: [], events: [], hotels: [], closed: [] };
 read('AttractionList.json').forEach(x => {
   const c = city(x); if (!c || !here(x) || x.IsPublicAccess === 0) return;
@@ -60,6 +61,7 @@ for (const c in out) {
   if (l.length < 20) throw new Error(c + ' 只有 ' + l.length + ' 筆，資料可能壞了，先不更新');
   list[c] = [near[0], far[0], near[near.length - 1], far[far.length - 1]];
   files[c] = 'c' + String(Object.keys(out).sort().indexOf(c) + 1).padStart(2, '0') + '.json';
+  l.forEach(p => { if (fame[p.id]) p.fame = fame[p.id]; });
   fs.writeFileSync(path.join(to, files[c]), JSON.stringify(out[c]));
 }
 if (Object.keys(list).length !== 22) throw new Error('縣市數量不對：' + Object.keys(list).length);
