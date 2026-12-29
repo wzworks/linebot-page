@@ -228,12 +228,13 @@ var Find = (function () {
     });
     pool.forEach(function (p) { // 國外的山峰只有山頂的位置，沒有路線資料，不能當成走得到的健行
       if (p.fame !== null && p.group === 'peak') { p.kind = 'sight'; p.tags = ['nature', 'photo']; p.minutes = 30; p.confidence = 'unsure'; p.caution = '遠眺的山，登頂前先查路線和裝備'; delete p.details; }
-      else if (p.fame !== null && c.far >= 18 && p.guide && p.confidence !== 'confirmed') p.auto = true; // 地方偏遠，旅遊指南有寫的就可以自動排
+      else if (p.fame !== null && c.far >= 18 && (p.guide || p.name === String(trip.place).trim()) && p.confidence !== 'confirmed') p.auto = true; // 地方偏遠，旅遊指南有寫的就可以自動排
       else if (p.fame !== null && c.far >= 18 && !p.guide && p.fame < 8 && p.kind === 'sight' && /(Falls?|Cascades?|foss|瀑布|fall|fälle)$/i.test(p.name)) { p.confidence = 'unsure'; p.caution = '可能要健行才到得了，先查路線'; }
     });
     pool.forEach(function (p) {
       p._s = (p.confidence === 'confirmed' ? 4 : 0) + (p.about ? 2 : 0) + (p.hours ? 1.5 : 0) - km(p, c) / Math.max(7, (c.far || 0) / 2.5) + (p.fame === null && word.length > 1 && p.name.replace(/台/g, '臺').indexOf(word) === 0 ? 1 : 0) + (want.indexOf(p.kind) >= 0 ? 5 : 0) + (p.tags || []).filter(function (t) { return want.indexOf(t) >= 0; }).length * 1.5;
       if (p.fame !== null && /圖書館|図書館|图书馆|大學|大学|天文臺|天文台|研究|教會|教会/.test(p.name) && p.fame < 15) p._s -= 4; // 不是一般人會特地去玩的
+      if (p.name === String(trip.place || '').trim()) p._s += 15; // 就是要去的那個地方
       if (p.fame === null) p._s += first ? (p.known ? 2 + Math.min(p.known, 20) / 2 : 0) : p.known >= 12 ? -1 : p.known ? 3 : 0;
       if (p.fame !== null) p._s += first ? Math.min(p.fame, 48) / 4 + (p.guide ? 3 : 0) : p.fame >= 15 ? -3 : p.fame > 0 ? 3 : 0;
     });
