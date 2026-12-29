@@ -24,7 +24,8 @@ setTheme(savedTheme());
 :root{color-scheme:light;--bg:#F4F8F8;--card:#fff;--line:#D9E4E6;--fg:#1E3340;--mut:#5A6D76;--main:#2E5A70;--onmain:#fff;--sky:#4D7192;--green:#47756F;--coral:#C96F52;--soft:#E6EFEE}
 :root[data-theme=dark]{color-scheme:dark;--bg:#111C23;--card:#1B2A33;--line:#2A3B45;--fg:#F1F5F5;--mut:#93A7B0;--main:#9FBCC8;--onmain:#1E3340;--soft:#24363F;--coral:#DB8A6E}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
-[hidden]{display:none!important}
+[hidden]:not(.leaving){display:none!important}
+.leaving{pointer-events:none}
 html,body{margin:0;height:100%;overflow:hidden;background:var(--bg);color:var(--fg);font:16px/1.4 -apple-system,"PingFang TC","Noto Sans TC",sans-serif}
 button,input{font:inherit;color:inherit;border:0;background:none;border-radius:12px}
 button{cursor:pointer}
@@ -48,7 +49,7 @@ button:focus-visible,input:focus-visible,.day:focus-visible{outline:2px solid va
 .top h1 button{padding:0 6px 0 0;background:none;font-weight:800;border-radius:8px}
 .top h1 button:after{content:"";display:inline-block;width:9px;height:9px;margin:0 4px 6px 10px;border:solid var(--mut);border-width:0 2.5px 2.5px 0;transform:rotate(45deg)}
 .top h1 button[aria-expanded=true]:after{transform:rotate(225deg);margin-bottom:0}
-#jump{flex:1;overflow-y:auto;-webkit-overflow-scrolling:touch;overscroll-behavior:contain;padding:0 16px calc(24px + env(safe-area-inset-bottom))}
+#jump{overflow-y:auto;-webkit-overflow-scrolling:touch;overscroll-behavior:contain;padding:0 16px calc(24px + env(safe-area-inset-bottom))}
 #jump h2{margin:0;padding:20px 4px 10px;font-size:24px;border-bottom:1px solid var(--line)}
 #jump h2.now{color:var(--coral)}
 .pick{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;padding-top:12px}
@@ -58,7 +59,13 @@ button:focus-visible,input:focus-visible,.day:focus-visible{outline:2px solid va
 .top small{color:var(--mut);margin-left:auto;margin-right:12px}
 .week,.row{display:grid;grid-template-columns:repeat(7,1fr)}
 .week{text-align:center;color:var(--mut);font-size:13px;padding:4px 0 6px;border-bottom:1px solid var(--line)}
-#cal{touch-action:pan-y}
+#cal{touch-action:pan-y;position:relative;overflow:hidden}
+#stage{flex:1;min-height:0;position:relative;overflow:hidden}
+#view,#jump{position:absolute;inset:0;transform-origin:0 0}
+#view{display:flex;flex-direction:column}
+#jump.leaving{display:block}
+.version{color:var(--mut);font-size:11px;text-align:center}
+#cal .version{padding:3px 0 calc(3px + env(safe-area-inset-bottom));border-top:1px solid var(--line)}
 #months{flex:1;overflow-y:auto;-webkit-overflow-scrolling:touch;overscroll-behavior:contain}
 .month h2{margin:0;padding:16px 18px 6px;font-size:19px}
 .row{border-top:1px solid var(--line)}
@@ -72,7 +79,7 @@ button.day{display:flex;flex-direction:column;align-items:center;justify-content
 .day i.h,.item u.h{background:var(--green)}
 .day i.b,.item u.b{background:#8A5A48}
 .day em{font-style:normal;font-size:11px;color:var(--mut)}
-#sheet{background:var(--card);border-radius:22px 22px 0 0;padding:14px 18px calc(16px + env(safe-area-inset-bottom));max-height:66%;overflow-y:auto;box-shadow:0 -6px 24px #0003}
+#sheet{display:block;position:absolute;left:0;right:0;bottom:0;z-index:3;background:var(--card);border-radius:22px 22px 0 0;padding:14px 18px calc(16px + env(safe-area-inset-bottom));max-height:66%;overflow-y:auto;box-shadow:0 -6px 24px #0003}
 .head{display:flex;justify-content:space-between;align-items:center}
 .head h3{margin:0;font-size:19px}
 .head button{padding:6px 10px;color:var(--mut)}
@@ -110,9 +117,11 @@ button.day{display:flex;flex-direction:column;align-items:center;justify-content
 
 <section id="cal" hidden>
   <div class="top"><h1><button id="title" type="button" aria-expanded="false" aria-controls="jump"></button></h1><small id="loading"></small><button class="theme" type="button"></button><button id="today" type="button">今天</button></div>
-  <div id="jump" hidden></div>
+  <div id="stage"><div id="view">
   <div id="week" class="week"><span>日</span><span>一</span><span>二</span><span>三</span><span>四</span><span>五</span><span>六</span></div>
   <div id="months"></div>
+  </div><div id="jump" hidden></div></div>
+  <small class="version"></small>
   <form id="sheet" hidden>
     <div class="head"><h3 id="date"></h3><button id="close" type="button" aria-label="關閉">✕</button></div>
     <div id="list"></div>
@@ -138,6 +147,7 @@ button.day{display:flex;flex-direction:column;align-items:center;justify-content
   <div id="chips" class="chips"></div>
   <button id="start" class="main" disabled></button>
   <p>時間到用 LINE 通知，可能差一兩分鐘</p>
+  <p><small class="version"></small></p>
 </form>
 
 <script src="config.js"></script>
@@ -158,6 +168,26 @@ function note(text, stay) {
   clearTimeout(noteTimer);
   $('note').textContent = text; $('note').hidden = !text;
   if (text && !stay) noteTimer = setTimeout(() => { $('note').hidden = true; }, 3000);
+}
+
+/* ---------- 版本 ---------- */
+const VERSION = 2026122906; // 每次更新都要加大：年月日加兩位流水號
+const versionText = '版本 ' + String(VERSION).slice(4, 8) + '-' + Number(String(VERSION).slice(8));
+let touched = false;
+document.addEventListener('pointerdown', () => { touched = true; }, true);
+
+/** LINE 和 GitHub 會暫存舊網頁：直接問伺服器最新版，比較新就換過去。正在填寫時不換，下次打開再說。 */
+async function checkVersion() {
+  try {
+    const res = await fetch(location.pathname + '?check=' + Date.now(), { cache: 'no-store' });
+    const found = res.ok && (await res.text()).match(/const VERSION = (\d{10});/);
+    const url = new URL(location.href);
+    if (!found || Number(found[1]) <= VERSION || url.searchParams.get('v') === found[1]) return; // 已經換過還是舊的，就不再試
+    const writing = $('what').value || $('task').value || !$('sheet').hidden || busy || (touched && !$('timer').hidden);
+    if (writing) return;
+    url.searchParams.set('v', found[1]);
+    location.replace(url);
+  } catch (e) { /* 檢查不到就照常使用 */ }
 }
 
 /* ---------- 深色與淺色 ---------- */
@@ -181,6 +211,7 @@ function startTheme() {
   show();
 }
 startTheme();
+document.querySelectorAll('.version').forEach(e => { e.textContent = versionText; });
 
 /* ---------- 和 Apps Script 溝通 ---------- */
 let ready;
@@ -286,13 +317,56 @@ function goMonth(key, smooth) {
   onScroll();
 }
 
-/* 選年和月 */
-function showJump(open) {
+/* ---------- 轉場 ---------- */
+const still = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)'); // 手機設定「減少動態效果」時不播
+/**
+ * 播放一組轉場：[元素, 開始的樣子, 結束的樣子]。元素已經設成 hidden 的話，會留到播完才消失。
+ * 狀態一開始就換好，所以連續操作不用等。
+ */
+function play(group, moves) {
+  if (group.stop) group.stop();
+  if ((still && still.matches) || !Element.prototype.animate) return;
+  const runs = moves.map(([e, from, to]) => {
+    e.classList.toggle('leaving', e.hidden);
+    return e.animate([from, to], { duration: 300, easing: 'cubic-bezier(.25,.8,.25,1)', fill: e.hidden ? 'forwards' : 'none' });
+  });
+  const stop = group.stop = () => {
+    if (group.stop !== stop) return;
+    group.stop = null;
+    moves.forEach(([e]) => e.classList.remove('leaving'));
+    runs.forEach(r => r.cancel());
+  };
+  Promise.all(runs.map(r => r.finished)).then(stop, () => {});
+}
+const zooming = {}, sliding = {};
+
+/** 月曆縮進年月畫面裡 key 那一格，或從那一格展開 */
+function zoom(open, key) {
+  const area = $('stage').getBoundingClientRect(), b = document.querySelector('[data-pick="' + key + '"]');
+  let c = b && b.getBoundingClientRect();
+  if (!c || c.bottom < area.top || c.top > area.bottom) c = { left: area.left + area.width * 3 / 8, top: area.top + area.height / 2, width: area.width / 4, height: 0 }; // 那一格不在畫面上，就從中間
+  const s = area.width / c.width, x = c.left - area.left, y = c.top - area.top + c.height / 2;
+  const flat = { transform: 'none', opacity: 1 };
+  const big = { transform: 'translate(' + -x * s + 'px,' + (area.height / 2 - y * s) + 'px) scale(' + s + ')', opacity: 0 };
+  const small = { transform: 'translate(' + x + 'px,' + (y - area.height / 2 / s) + 'px) scale(' + 1 / s + ')', opacity: 0 };
+  return open ? [[$('view'), flat, small], [$('jump'), big, flat]] : [[$('jump'), flat, big], [$('view'), small, flat]];
+}
+
+/* 選年和月。關閉時有給 key 就跳到那個月，沒有就回到原本的位置 */
+function showJump(open, key) {
+  if (zooming.stop) zooming.stop();
   const box = $('months');
-  if (open && !box.hidden) keptTop = box.scrollTop;
+  if (open === !$('jump').hidden) return;
+  if (open) keptTop = box.scrollTop;
+  const moves = open ? null : zoom(false, key || shownKey);
   $('title').setAttribute('aria-expanded', String(open));
-  $('jump').hidden = !open; $('months').hidden = $('week').hidden = open;
-  if (!open) { box.scrollTop = keptTop; return; }
+  $('jump').hidden = !open; $('view').hidden = open;
+  if (!open) {
+    box.scrollTop = keptTop;
+    if (key) goMonth(key);
+    play(zooming, moves);
+    return;
+  }
   const now = thisMonth(), year = Number(now.slice(0, 4)), shown = Number(shownKey.slice(0, 4));
   $('jump').replaceChildren();
   for (let y = Math.min(year - 5, shown); y <= Math.max(year + 10, shown); y++) {
@@ -300,13 +374,15 @@ function showJump(open) {
     for (let m = 1; m <= 12; m++) {
       const key = y + '-' + pad(m), b = el('button', (key === now ? 'now ' : '') + (key === shownKey ? 'on' : ''), m + ' 月');
       b.type = 'button'; b.setAttribute('aria-label', y + ' 年 ' + m + ' 月');
-      b.onclick = () => { showJump(false); goMonth(key); };
+      b.dataset.pick = key;
+      b.onclick = () => showJump(false, key);
       grid.append(b);
     }
     const box = el('section'), h = el('h2', y === year ? 'now' : '', y + ' 年');
     box.dataset.year = y; box.append(h, grid); $('jump').append(box);
   }
-  $('jump').scrollTop = document.querySelector('[data-year="' + shown + '"]').offsetTop - $('jump').offsetTop;
+  $('jump').scrollTop = document.querySelector('[data-year="' + shown + '"]').offsetTop;
+  play(zooming, zoom(true, shownKey));
 }
 
 /** 兩指縮小：打開年月；在年月畫面兩指放大：回到月曆。同時擋住瀏覽器自己的縮放。 */
@@ -332,6 +408,8 @@ function watchPinch(box) {
 function closeSheet() {
   $('what').blur(); $('from').blur(); $('to').blur();
   $('sheet').hidden = true; picked = null;
+  play(sliding, [[$('sheet'), { transform: 'none' }, { transform: 'translateY(105%)' }]]);
+  $('months').style.paddingBottom = $('months').style.scrollPaddingBottom = '';
   document.querySelectorAll('.day.on').forEach(b => b.classList.remove('on'));
 }
 
@@ -350,6 +428,8 @@ function pick(date) {
   $('date').textContent = Number(date.slice(5, 7)) + '/' + Number(date.slice(8)) + '（' + WEEK[new Date(date).getUTCDay()] + '）';
   resetForm(); drawList();
   $('sheet').hidden = false;
+  play(sliding, [[$('sheet'), { transform: 'translateY(105%)' }, { transform: 'none' }]]);
+  $('months').style.paddingBottom = $('months').style.scrollPaddingBottom = $('sheet').offsetHeight + 'px'; // 選的那天才不會被視窗蓋住
   check();
   requestAnimationFrame(() => b.scrollIntoView({ block: 'nearest', behavior: 'smooth' }));
 }
@@ -397,7 +477,7 @@ function startCalendar() {
   $('months').addEventListener('scroll', onScroll, { passive: true });
   watchPinch($('cal'));
   $('title').onclick = () => showJump($('jump').hidden);
-  $('today').onclick = () => { const jumping = !$('jump').hidden; if (jumping) showJump(false); goMonth(thisMonth(), !jumping); };
+  $('today').onclick = () => { if ($('jump').hidden) goMonth(thisMonth(), true); else showJump(false, thisMonth()); };
   $('close').onclick = () => { if (!busy) closeSheet(); };
   // 點視窗外面就關閉；滑動月曆不算點。點到日期時只關閉，不會馬上打開另一天
   $('cal').addEventListener('click', e => {
@@ -488,6 +568,8 @@ if (typeof CONFIG === 'undefined' || typeof liff === 'undefined') {
   });
   ready.catch(() => note('LINE 登入失敗，請關掉再重新打開。', true));
   if (page === 'timer') startTimer(); else startCalendar();
+  ready.then(checkVersion, checkVersion);
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) checkVersion(); }); // LINE 把縮小的網頁叫回來時
 }
 </script>
 </body>
