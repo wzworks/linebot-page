@@ -19,7 +19,7 @@ jobs:
       - uses: actions/checkout@v4
       - env:
           CITIES: ${{ inputs.cities }}
-        run: timeout 13000 node travel/tools/build-world.js travel/data/world $CITIES
+        run: npm i --no-save --silent opencc-js && timeout 13000 node travel/tools/build-world.js travel/data/world $CITIES
       - if: always()
         run: |
           git config user.name github-actions

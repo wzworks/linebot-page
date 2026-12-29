@@ -132,3 +132,4 @@ label>span{display:block;font-size:14px;color:var(--mut);margin:0 0 4px 4px}
 .fit{color:var(--on);font-weight:700}
 @media(max-width:999px){.colhead>.sm{visibility:hidden;width:0}.col{flex-basis:262px}}
 .leg{grid-column:3/-1;min-height:40px;text-align:left;color:inherit;text-decoration:underline;text-decoration-color:var(--dot);text-underline-offset:4px}.leg b,.move span b{display:block;color:var(--ink);font-size:14px}
+.theme{display:flex;flex:none;background:var(--soft);border-radius:14px;padding:3px}.theme button{min-height:40px;padding:0 13px;border-radius:11px;font-size:15px;font-weight:600;color:var(--mut)}.theme button[aria-pressed=true]{background:var(--main);color:var(--onmain);font-weight:800}

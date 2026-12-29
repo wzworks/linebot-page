@@ -168,6 +168,7 @@ var Find = (function () {
     var near = got[1].filter(function (w) { return !w.lat || km(w, c) < 60; }), list = down ? fromGuide(near, day) : fromOsm(got[0], day);
     if (down && !list.length) throw new Error('查國外景點的免費服務現在太忙，沒有回應。請過幾分鐘再按一次「找景點」。');
     if (down) notes.push('開放地圖現在太忙，先用旅遊指南的景點，小眾景點會比較少'); else join(list, near, day);
+    list = list.filter(function (p) { return !/天皇$|文化財$|世界遺産|構成資産|跡地$/.test(p.local_name + '\n' + p.name) && !/天皇$|文化財$/.test(p.name); });
     list.sort(function (a, b) { return !!b.guide - !!a.guide || !!b.q - !!a.q || km(a, c) - km(b, c); });
     await wiki(list, day, o.wiki).catch(function (e) { if (o.rounds) throw e; notes.push('維基資料暫時連不上，小眾景點會比較少'); });
     list.forEach(style); return list;
@@ -187,10 +188,10 @@ var Find = (function () {
     for (var i = 0; i < l.length; i += 50) n.push(l.slice(i, i + 50));
     for (var j = 0; j < n.length; j++) {
       if (max && j) await new Promise(function (ok) { setTimeout(ok, 3000); });
-      var r = await get('https://www.wikidata.org/w/api.php?origin=*&format=json&' + qs({ action: 'wbgetentities', ids: n[j].map(function (p) { return p.q; }).join('|'), props: 'sitelinks|labels|descriptions', languages: 'zh-tw|zh-hant|zh|ja|en' }));
+      var r = await get('https://www.wikidata.org/w/api.php?origin=*&format=json&' + qs({ action: 'wbgetentities', ids: n[j].map(function (p) { return p.q; }).join('|'), props: 'sitelinks|labels|descriptions', languages: 'zh-tw|zh-hant|zh-hk|zh|ja|en' }));
       n[j].forEach(function (p) {
         var e = (r.entities || {})[p.q]; if (!e) return;
-        var L = e.labels || {}, D = e.descriptions || {}, zh = L['zh-tw'] || L['zh-hant'] || L.zh, d = D['zh-tw'] || D['zh-hant'] || D.zh || D.ja || D.en, wikis = Object.keys(e.sitelinks || {}).filter(function (k) { return /wiki$/.test(k) && !/^(commons|species|meta)/.test(k); });
+        var L = e.labels || {}, D = e.descriptions || {}, zh = L['zh-tw'] || L['zh-hant'] || L['zh-hk'] || L.zh, d = D['zh-tw'] || D['zh-hant'] || D.zh || D.ja || D.en, wikis = Object.keys(e.sitelinks || {}).filter(function (k) { return /wiki$/.test(k) && !/^(commons|species|meta)/.test(k); });
         p.fame = wikis.length; if (zh && p.kind !== 'hike') p.name = zh.value; if (d) p.about = d.value + (p.about ? '。' + p.about : '');
         if (!wikis.length) return;
         p.confidence = p.kind === 'hike' ? 'unsure' : 'confirmed';
@@ -210,18 +211,23 @@ var Find = (function () {
     var word = String(trip.place || '').replace(/台/g, '臺').replace(/[縣市鄉鎮區]$/, '');
     var s = trip.settings, want = s.interests, used = {}, first = s.experience === 'first', pool = list.slice(), out = [];
     pool.forEach(function (p) {
-      p._s = (p.confidence === 'confirmed' ? 4 : 0) + (p.about ? 2 : 0) + (p.hours ? 1.5 : 0) - km(p, c) / 7 + (word.length > 1 && p.name.replace(/台/g, '臺').indexOf(word) === 0 ? 4 : 0) + (want.indexOf(p.kind) >= 0 ? 5 : 0) + (p.tags || []).filter(function (t) { return want.indexOf(t) >= 0; }).length * 1.5;
-      if (p.fame !== null) p._s += first ? Math.min(p.fame, 30) / 4 : p.fame >= 15 ? -3 : p.fame > 0 ? 3 : 0;
+      p._s = (p.confidence === 'confirmed' ? 4 : 0) + (p.about ? 2 : 0) + (p.hours ? 1.5 : 0) - km(p, c) / 7 + (p.fame === null && word.length > 1 && p.name.replace(/台/g, '臺').indexOf(word) === 0 ? 4 : 0) + (want.indexOf(p.kind) >= 0 ? 5 : 0) + (p.tags || []).filter(function (t) { return want.indexOf(t) >= 0; }).length * 1.5;
+      if (p.fame !== null && /圖書館|図書館|图书馆|大學|大学|天文臺|天文台|研究|教會|教会/.test(p.name) && p.fame < 15) p._s -= 4; // 不是一般人會特地去玩的
+      if (p.fame !== null) p._s += first ? Math.min(p.fame, 48) / 4 + (p.guide ? 3 : 0) : p.fame >= 15 ? -3 : p.fame > 0 ? 3 : 0;
     });
     pool.sort(function (a, b) { return b._s - a._s; });
-    var cap = { worship: 0.3, museum: 0.2, hike: want.indexOf('hike') >= 0 ? 0.25 : 0.08, peak: 0.1 }, take = function (p) {
-      var g = p.kind !== 'sight' ? p.kind : p.group || 'other'; if ((used[g] || 0) >= n * (cap[g] || 0.45)) return false;
+    var cap = { worship: 0.3, museum: 0.2, hike: want.indexOf('hike') >= 0 ? 0.25 : 0.08, peak: 0.1 }, take = function (p, part) {
+      var g = p.kind !== 'sight' ? p.kind : p.group || 'other'; if ((used[g] || 0) >= n * (cap[g] || 0.45) * (part || 1)) return false;
       used[g] = (used[g] || 0) + 1; out.push(p); return true;
     };
     var quiet = pool.filter(function (p) { return p.styles.indexOf('classic') < 0 && p.fame !== null; }).slice(), q = 0;
-    quiet.some(function (p) { if (take(p)) q++; return q >= n * 0.4; }); // 一定保留小眾的名額
+    quiet.some(function (p) { if (take(p, first ? 0.4 : 0.7)) q++; return q >= n * 0.4; }); // 一定保留小眾的名額
     pool.some(function (p) { if (out.indexOf(p) < 0) take(p); return out.length >= n; });
-    out.forEach(function (p) { delete p._s; }); return out;
+    // 有名和小眾的穿插著排：第一次去時有名的多一點。沒有 AI 時會直接照這個順序用
+    out.sort(function (a, b) { return b._s - a._s; });
+    var top = out.filter(function (p) { return quiet.indexOf(p) < 0; }), low = out.filter(function (p) { return quiet.indexOf(p) >= 0; }), mix = [], a = first ? 2 : 1, b = first ? 1 : 2;
+    while (top.length || low.length) mix = mix.concat(top.splice(0, a), low.splice(0, b));
+    mix.forEach(function (p) { delete p._s; }); return mix;
   }
 
   return {

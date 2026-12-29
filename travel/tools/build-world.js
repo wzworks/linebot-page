@@ -11,6 +11,7 @@ global.fetch = async (u, o) => {
   }
 };
 const Find = require('../find.js');
+const tw = (() => { try { return require('opencc-js').Converter({ from: 'cn', to: 'tw' }); } catch (e) { return x => x; } })(); // 維基的中文有時是簡體
 const T = 'Asia/Tokyo', S = 'Asia/Seoul';
 const CITY = [ // 檔名、維基導遊名稱、緯度、經度、國家、時區、會打的名稱
   ['kyoto', 'Kyoto', 35.0116, 135.7681, 'JP', T, '京都'], ['osaka', 'Osaka', 34.6937, 135.5023, 'JP', T, '大阪'], ['tokyo', 'Tokyo', 35.6812, 139.7671, 'JP', T, '東京,东京'], ['nara', 'Nara', 34.6851, 135.8050, 'JP', T, '奈良'],
@@ -38,7 +39,7 @@ const file = path.join(to, 'index.json'), index = fs.existsSync(file) ? JSON.par
       l.sort((a, b) => (!!b.guide - !!a.guide) || ((b.confidence === 'confirmed') - (a.confidence === 'confirmed')) || b.fame - a.fame);
       const keep = l.filter(p => p.confidence === 'confirmed').slice(0, 420).concat(l.filter(p => p.confidence !== 'confirmed').slice(0, 100));
       if (keep.length < 25) throw new Error('只有 ' + keep.length + ' 個，不更新');
-      keep.forEach(p => { p.lat = +p.lat.toFixed(5); p.lng = +p.lng.toFixed(5); p.about = (p.about || '').slice(0, 160); });
+      keep.forEach(p => { p.lat = +p.lat.toFixed(5); p.lng = +p.lng.toFixed(5); p.about = tw((p.about || '').slice(0, 160)); p.name = tw(p.name); });
       fs.writeFileSync(path.join(to, id + '.json'), JSON.stringify(keep));
       const row = { file: id + '.json', name: zh.split(',')[0], names: [en.toLowerCase()].concat(zh.split(',')).map(x => x.replace(/台/g, '臺')), lat, lng, country, timezone, updated: new Date().toISOString().slice(0, 10), count: keep.length };
       if (old) Object.assign(old, row); else index.push(row);

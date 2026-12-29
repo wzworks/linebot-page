@@ -142,17 +142,18 @@ var Plan = (function () {
     var pool = list.filter(function (p) {
       return !p.visited && p.confidence === 'confirmed' && hasPos(p) && p.kind !== 'food' && !(KINDS[p.kind] || {}).risk && !(p.details && p.details.days > 1);
     });
+    pool.forEach(function (p, i) { p._i = i; }); // 名單已經照適合的程度排過，前面的優先
     while (out.length < limit && pool.length) {
       pool.forEach(function (p) {
         var s = (p.styles || []).reduce(function (n, k) { return n + (w[k] || 0); }, 0);
         if (want.indexOf(p.kind) >= 0) s += 4;
         (p.tags || []).forEach(function (t) { if (want.indexOf(t) >= 0) s += 3; });
-        p._s = s - (used[p.kind] || 0) * 0.6 - (p.group === 'worship' ? used.worship * 1.2 : 0); // 種類多一點，寺廟不要太多
+        p._s = s - p._i * 0.08 - (used[p.kind] || 0) * 0.6 - (p.group === 'worship' ? used.worship * 1.2 : 0); // 種類多一點，寺廟不要太多
       });
       pool.sort(function (a, b) { return b._s - a._s; });
       var best = pool.shift(); used[best.kind] = (used[best.kind] || 0) + 1; if (best.group === 'worship') used.worship++; out.push(best);
     }
-    list.forEach(function (p) { delete p._s; });
+    list.forEach(function (p) { delete p._s; delete p._i; });
     return out;
   }
 
