@@ -14,13 +14,26 @@ var Find = (function () {
   async function where(place) {
     var home = await inTaiwan(place.trim()).catch(function () { return null; }); if (home) return home;
     if (CONFIG.api === '') { if (/^(京都|kyoto)/i.test(place.trim())) return { lat: 35.0116, lng: 135.7681, name: '京都', country: 'JP', timezone: 'Asia/Tokyo' }; throw new Error('預覽版只能查台灣各地和京都，因為它連不到國外的資料。裝好的正式版可以查其他地方。'); }
+    var ready = await famous(place); if (ready) return ready;
     var name = place.trim(), tries = [name, name.replace(/(縣|市|鄉|鎮|區)$/, '')];
     for (var i = 0; i < tries.length; i++) {
       var r = await get('https://geocoding-api.open-meteo.com/v1/search?' + qs({ name: tries[i], count: 5, language: 'zh', format: 'json' }));
       var l = (r.results || []).sort(function (a, b) { return (b.population || 0) - (a.population || 0); });
       if (l.length) return { lat: l[0].latitude, lng: l[0].longitude, name: l[0].name, country: l[0].country_code, timezone: l[0].timezone };
     }
+    // 上面那個常認不得繁體的外國地名，再問開放地圖
+    var o = (await get('https://nominatim.openstreetmap.org/search?' + qs({ format: 'jsonv2', q: name, limit: 1, 'accept-language': 'zh-TW', addressdetails: 1 }), {}, 10000).catch(function () { return []; }))[0];
+    if (o) {
+      var zone = await get('https://api.open-meteo.com/v1/forecast?' + qs({ latitude: o.lat, longitude: o.lon, timezone: 'auto', forecast_days: 1 }), {}, 8000).catch(function () { return {}; });
+      return { lat: +o.lat, lng: +o.lon, name: o.name || name, country: ((o.address || {}).country_code || '').toUpperCase(), timezone: zone.timezone || '' };
+    }
     throw new Error('找不到「' + place + '」，請換成城市名稱，例如「京都」。');
+  }
+
+  /** 事先整理好的熱門城市。用名稱找，或離目的地 8 公里內 */
+  async function famous(place, c) {
+    var l = await get('data/world/index.json').catch(function () { return []; }), n = (place || '').trim().toLowerCase().replace(/台/g, '臺').replace(/(市|府|縣)$/, '');
+    return l.filter(function (x) { return c ? km(x, c) < 8 : x.names.indexOf(n) >= 0; })[0] || null;
   }
 
   /** 先用自己的地名表找台灣的縣市、鄉鎮和景點名稱 */
@@ -82,9 +95,14 @@ var Find = (function () {
   function query(c, r) {
     return '[out:json][timeout:50][bbox:' + box(c, r) + '];(nwr[tourism~"^(attraction|viewpoint|museum|gallery)$"][name];nwr[historic~"^(castle|building|heritage|ruins|archaeological_site|monument|yes)$"][name][wikidata];nwr[amenity=place_of_worship][wikidata][name];nwr[natural~"^(peak|waterfall|hot_spring|beach)$"][name];nwr[waterway=waterfall][name];nwr[leisure~"^(park|garden|nature_reserve)$"][wikidata][name];nwr[amenity=marketplace][name];nwr[amenity=public_bath][name];relation[route=hiking][name];);out tags center;';
   }
-  async function overpass(q) {
-    var last;
-    for (var i = 0; i < OVER.length; i++) try { return (await get(OVER[i], { method: 'POST', body: new URLSearchParams({ data: q }) }, 60000)).elements || []; } catch (e) { last = e; }
+  /** 免費的公用服務，忙的時候會拒絕。兩個輪流問，都不行就等一下再問一輪。 */
+  async function overpass(q, rounds) {
+    var last, until = Date.now() + 100000;
+    for (var i = 0; i < OVER.length * (rounds || 2); i++) {
+      if (i && i % OVER.length === 0) await new Promise(function (ok) { setTimeout(ok, rounds ? 40000 : 11000); });
+      if (!rounds && Date.now() > until) break;
+      try { var r = await get(OVER[i % OVER.length], { method: 'POST', body: new URLSearchParams({ data: q }) }, 60000); if (/timed out|out of memory/i.test(r.remark || '') && !(r.elements || []).length) throw new Error(r.remark); return r.elements || []; } catch (e) { last = e; }
+    }
     throw last;
   }
   function fromOsm(list, day) {
@@ -134,6 +152,26 @@ var Find = (function () {
     var f = function (s) { return s.normalize('NFD').replace(/[\u0300-\u036f'’]/g, '').toLowerCase().replace(/-(?=(ji|dera|in|do|jo|gu|en|taisha)\b)/g, '').split(/[^a-z]+/).filter(function (x) { return x.length > 3 && !/^(kyoto|temple|shrine|museum|garden|park|imperial|national|municipal|city|palace|taisha|jinja|bridge|villa|hall|gate|japan|castle)$/.test(x); }); };
     var y = f(b); return f(a).some(function (x) { return y.some(function (z) { return x.slice(0, 6) === z.slice(0, 6); }); });
   }
+  /** 開放地圖連不上時，只用維基導遊的條目 */
+  function fromGuide(l, day) {
+    var seen = {};
+    return l.filter(function (w) { return isFinite(w.lat) && isFinite(w.lng) && w.lat && !seen[w.name] && (seen[w.name] = 1); }).map(function (w) {
+      var zh = /[\u4e00-\u9fff]{2,}/.exec(w.alt || '');
+      return { place_id: 'wv:' + (w.q || w.name).slice(0, 60), name: zh ? zh[0] : w.name, local_name: zh ? zh[0] : w.name, en: w.name, lat: w.lat, lng: w.lng, kind: 'sight', styles: [], tags: tagsOf(w.name + ' ' + w.text.slice(0, 80)), minutes: 60, reason: '', about: w.text, hours: null, caution: '開放時間待確認', confidence: 'unsure', guide: true, q: /^Q\d+$/.test(w.q) ? w.q : '', fame: 0, group: /temple|shrine|church|mosque|ji$|wat /i.test(w.name) ? 'worship' : 'other',
+        sources: [{ title: '維基導遊 Wikivoyage', url: 'https://en.wikivoyage.org/wiki/' + encodeURIComponent(w.page || ''), checked: day }] };
+    });
+  }
+  /** 國外：開放地圖、維基導遊、維基資料。o 是整理熱門城市用的設定 */
+  async function abroad(c, place, r, day, notes, o) {
+    o = o || {}; var down = false;
+    var got = await Promise.all([overpass(query(c, r), o.rounds).catch(function (e) { if (o.rounds) throw e; down = true; return []; }), guide(place).catch(function (e) { if (o.rounds) throw e; notes.push('維基導遊暫時連不上'); return []; })]);
+    var near = got[1].filter(function (w) { return !w.lat || km(w, c) < 60; }), list = down ? fromGuide(near, day) : fromOsm(got[0], day);
+    if (down && !list.length) throw new Error('查國外景點的免費服務現在太忙，沒有回應。請過幾分鐘再按一次「找景點」。');
+    if (down) notes.push('開放地圖現在太忙，先用旅遊指南的景點，小眾景點會比較少'); else join(list, near, day);
+    list.sort(function (a, b) { return !!b.guide - !!a.guide || !!b.q - !!a.q || km(a, c) - km(b, c); });
+    await wiki(list, day, o.wiki).catch(function (e) { if (o.rounds) throw e; notes.push('維基資料暫時連不上，小眾景點會比較少'); });
+    list.forEach(style); return list;
+  }
   /** 把維基導遊和開放地圖對起來。兩個來源都有才算確認過。 */
   function join(places, l, day) {
     l.forEach(function (w) {
@@ -144,10 +182,11 @@ var Find = (function () {
       p.sources.push({ title: '維基導遊 Wikivoyage', url: 'https://en.wikivoyage.org/wiki/' + encodeURIComponent(w.page || ''), checked: day });
     });
   }
-  async function wiki(places, day) { // 中文名稱、簡介和知名度
-    var l = places.filter(function (p) { return p.q; }).slice(0, 300), n = [];
+  async function wiki(places, day, max) { // 中文名稱、簡介和知名度
+    var l = places.filter(function (p) { return p.q; }).slice(0, max || 300), n = [];
     for (var i = 0; i < l.length; i += 50) n.push(l.slice(i, i + 50));
     for (var j = 0; j < n.length; j++) {
+      if (max && j) await new Promise(function (ok) { setTimeout(ok, 3000); });
       var r = await get('https://www.wikidata.org/w/api.php?origin=*&format=json&' + qs({ action: 'wbgetentities', ids: n[j].map(function (p) { return p.q; }).join('|'), props: 'sitelinks|labels|descriptions', languages: 'zh-tw|zh-hant|zh|ja|en' }));
       n[j].forEach(function (p) {
         var e = (r.entities || {})[p.q]; if (!e) return;
@@ -186,7 +225,7 @@ var Find = (function () {
   }
 
   return {
-    where: where, alike: alike, taiwan: taiwan, fromOsm: fromOsm, listings: listings, join: join, style: style, shortlist: shortlist, query: query, fromTw: fromTw,
+    where: where, alike: alike, taiwan: taiwan, fromOsm: fromOsm, listings: listings, join: join, style: style, shortlist: shortlist, query: query, fromTw: fromTw, abroad: abroad,
     async collect(trip) {
       var c = await where(trip.place), day = today(), go = Plan.modes(trip.settings.transport), notes = [], list, out = { center: { lat: c.lat, lng: c.lng }, timezone: c.timezone, notes: notes };
       if (c.country === 'TW') {
@@ -199,11 +238,8 @@ var Find = (function () {
       } else if (CONFIG.api === '') { // 預覽版：事先整理好的京都資料
         list = await get('data/preview/kyoto.json');
       } else {
-        var got = await Promise.all([overpass(query(c, go.indexOf('car') >= 0 ? 20 : 12)), guide(trip.place).catch(function () { notes.push('維基導遊暫時連不上'); return []; })]);
-        list = fromOsm(got[0], day); join(list, got[1], day);
-        list.sort(function (a, b) { return !!b.guide - !!a.guide || !!b.q - !!a.q || km(a, c) - km(b, c); });
-        await wiki(list, day).catch(function () { notes.push('維基資料暫時連不上，小眾景點會比較少'); });
-        list.forEach(style);
+        var car = go.indexOf('car') >= 0, ready = c.file ? c : await famous('', c), all = ready && await get('data/world/' + ready.file).catch(function () { return null; });
+        if (all) { list = all.filter(function (p) { return km(p, c) < (car ? 20 : 13); }); out.updated = ready.updated; if (!c.timezone) out.timezone = ready.timezone; } else list = await abroad(c, trip.place, car ? 20 : 12, day, notes);
       }
       if (!list.length) throw new Error('這個地方在公開資料裡找不到景點，請換成附近比較大的城市。');
       out.places = shortlist(list, trip, c, 110); return out;

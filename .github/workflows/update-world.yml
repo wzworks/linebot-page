@@ -1,0 +1,29 @@
+name: 更新國外熱門城市景點
+on:
+  schedule:
+    - cron: '23 18 2,16 * *' # 每月兩次；25 天內整理過的會跳過
+  workflow_dispatch:
+    inputs:
+      cities:
+        description: '只更新這些城市（檔名，用空格分開），空白就是全部'
+        default: ''
+permissions:
+  contents: write
+concurrency: update-world
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    timeout-minutes: 240
+    steps:
+      - uses: actions/checkout@v4
+      - env:
+          CITIES: ${{ inputs.cities }}
+        run: timeout 13000 node travel/tools/build-world.js travel/data/world $CITIES
+      - if: always()
+        run: |
+          git config user.name github-actions
+          git config user.email github-actions@users.noreply.github.com
+          git add travel/data/world
+          git diff --cached --quiet && exit 0
+          git commit -m '更新國外熱門城市景點'
+          git pull --rebase origin main && git push

@@ -178,7 +178,7 @@
             h('div', { class: 'act' }, btn(add !== null ? '加入這天' : on ? '✓ 已加入' : '加入', tap, on && add === null ? 'min done' : 'min', { 'aria-label': (on && add === null ? '取消 ' : '加入 ') + p.name }), btn(p.visited ? '沒去過' : '去過', () => keep(() => { p.visited = !p.visited; if (p.visited) t.chosen = t.chosen.filter(x => x !== p.place_id); Store.visited(p, p.visited).catch(e => toast(e.message)); save(); }), 'b2 min'), btn('來源', () => sources(p), 'b2 min')));
         }),
         !show.length && h('p', { class: 'empty mut' }, '這個分類沒有找到地點，換一個看看。'),
-      ] : h('div', { class: 'empty' }, h('h2', {}, S.fail ? '沒有找到景點' : '還沒有景點'), h('p', { class: 'mut' }, S.fail || '可以自己輸入想去的地方。'), S.fail && btn('換地點', () => go('new'), '', { style: 'width:100%;margin-top:16px' })),
+      ] : h('div', { class: 'empty' }, h('h2', {}, /太忙/.test(S.fail) ? '現在查不到' : S.fail ? '沒有找到景點' : '還沒有景點'), h('p', { class: 'mut' }, S.fail || '可以自己輸入想去的地方。'), S.fail && S.form && btn('再找一次', () => create(h('p')), '', { style: 'width:100%;margin-top:16px' }), S.fail && btn('換地點', () => go('new'), '', { style: 'width:100%;margin-top:16px' })),
       add !== null && btn('自己輸入', () => own(add), 'b2', { style: 'width:100%;margin-top:14px' }),
       add === null && h('div', { class: 'foot' }, h('div', { class: 'pair' }, btn('幫我挑', () => build(true), 'b2', { disabled: !l.length }), btn(n ? `用這 ${n} 個排` : '選好再排', () => build(false), '', { disabled: !n }))));
   }
