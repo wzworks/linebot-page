@@ -1,0 +1,94 @@
+/* 存取行程。有設定後端就用後端（LINE 登入），沒有就存在這台裝置。 */
+const Store = (function () {
+  const KEY = 'trips_v1', remote = () => !!CONFIG.api;
+  let mem = null, token = '';
+  function local() {
+    if (mem) return mem;
+    try { mem = JSON.parse(localStorage.getItem(KEY)); } catch (e) { mem = null; }
+    if (!mem || !Array.isArray(mem.trips)) mem = { trips: [], visited: [] };
+    return mem;
+  }
+  function keep() { try { localStorage.setItem(KEY, JSON.stringify(mem)); return true; } catch (e) { return false; } }
+  async function call(page, data) {
+    const ctl = new AbortController(), timer = setTimeout(() => ctl.abort(), page === 'places' ? 180000 : 45000);
+    try {
+      const r = await fetch(CONFIG.api, { method: 'POST', signal: ctl.signal, body: JSON.stringify(Object.assign({ page: page, token: token }, data)) });
+      const out = await r.json();
+      if (out.error) throw Object.assign(new Error(out.error), { code: out.code });
+      return out;
+    } catch (e) {
+      if (e.code || !(e instanceof TypeError || e.name === 'AbortError')) throw e;
+      throw new Error('連線失敗，請檢查網路後再試一次。');
+    } finally { clearTimeout(timer); }
+  }
+  /** 沒有 AI 時，用原始簡介的第一句 */
+  const first = s => { const t = String(s || '').split(/(?<=[。！？])/)[0]; return t.length > 48 ? t.slice(0, 46) + '…' : t; };
+  /** AI 挑的名單接回原本的資料。位置、來源、開放時間一律用公開資料的。 */
+  function merge(list, r) {
+    const by = {}, seen = new Set(r.visited || []); list.forEach(p => { by[p.place_id] = p; });
+    let out = r.info.filter(i => by[i.place_id]).map(i => {
+      const p = by[i.place_id];
+      if (p.name !== i.name) { p.local_name = p.local_name || p.name; p.name = i.name; }
+      p.reason = i.reason || first(p.about);
+      if (!p.styles.length) p.styles = ({ 3: ['classic'], 2: ['niche'], 1: ['hidden', 'niche'] }[i.fame] || []).slice(); // 台灣的資料沒有知名度，由 AI 判斷
+      if (i.relaxed) p.styles.push('relaxed');
+      if (p.kind === 'sight' || p.kind === 'culture') p.minutes = i.minutes;
+      return p;
+    });
+    if (!out.length) out = list.slice(0, 45).map(p => { p.reason = first(p.about); return p; });
+    out = out.concat(r.activities || []);
+    out.forEach(p => { p.visited = seen.has(p.place_id); ['about', 'q', 'en', 'fame', 'guide'].forEach(k => { delete p[k]; }); });
+    return out;
+  }
+  return {
+    demo: () => !remote(),
+    async start() {
+      if (!remote()) return;
+      await new Promise((ok, no) => { const s = document.createElement('script'); s.src = 'https://static.line-scdn.net/liff/edge/2/sdk.js'; s.onload = ok; s.onerror = () => no(new Error('LINE 登入載入失敗，請重新打開。')); document.head.append(s); });
+      await liff.init({ liffId: CONFIG.liffId });
+      if (!liff.isLoggedIn()) { liff.login({ redirectUri: location.href }); await new Promise(() => {}); }
+      token = liff.getIDToken();
+    },
+    async list() { return remote() ? (await call('trips', {})).trips : local().trips; },
+    async get(id) { return remote() ? (await call('trip', { trip_id: id })).trip : local().trips.find(t => t.trip_id === id); },
+    async save(trip) {
+      if (remote()) { trip.rev = (await call('save', { trip: trip })).rev; return true; }
+      const l = local(), i = l.trips.findIndex(t => t.trip_id === trip.trip_id), copy = JSON.parse(JSON.stringify(trip));
+      if (i < 0) l.trips.unshift(copy); else l.trips[i] = copy;
+      return keep();
+    },
+    async remove(id) { if (remote()) return call('remove', { trip_id: id }); local().trips = local().trips.filter(t => t.trip_id !== id); return keep(); },
+    async places(trip) {
+      if (remote()) {
+        const f = await Find.collect(trip), want = { place: trip.place, settings: trip.settings, start: trip.start, end: trip.end };
+        const r = await call('choose', { trip: want, list: f.places.map(p => ({ place_id: p.place_id, name: p.name, local_name: p.local_name, kind: p.kind, styles: p.styles, about: p.about })) });
+        return { center: f.center, timezone: f.timezone, notes: f.notes.concat(r.note || []), places: merge(f.places, r) };
+      }
+      const f = await Find.collect(trip), pre = await fetch('data/preview/hualien.json').then(r => r.json()).catch(() => ({}));
+      const by = Object.fromEntries(f.places.map(p => [p.name, p])), info = Object.keys(pre).filter(n => by[n]).map(n => Object.assign({ place_id: by[n].place_id, name: n, minutes: by[n].minutes }, pre[n]));
+      const got = new Set(info.map(i => i.place_id)); // 花蓮和京都先挑好；其他地方照資料排序
+      const rest = f.places.filter(p => !got.has(p.place_id)).slice(0, Math.max(0, 60 - info.length)).map(p => ({ place_id: p.place_id, name: p.name, minutes: p.minutes, reason: p.reason || first(p.about) }));
+      return { center: f.center, timezone: f.timezone, notes: f.notes, places: merge(f.places, { info: info.concat(rest), visited: local().visited }) };
+    },
+    async visited(p, on) {
+      if (remote()) return call('visited', { place_id: p.place_id, name: p.name, on: on });
+      const l = local(); l.visited = l.visited.filter(x => x !== p.place_id); if (on) l.visited.push(p.place_id); keep();
+    },
+    /** 走路和開車的實際時間與路線。先問後端；開車沒查到就用 OSRM 公用服務，一次一段。 */
+    async legs(pairs, part) {
+      if (!remote()) return {};
+      const out = (await call('legs', { pairs: pairs }).catch(() => ({ legs: {} }))).legs;
+      const left = Object.keys(pairs).filter(k => !out[k] && pairs[k][2] === 'car').slice(0, 25);
+      if (left.length && Object.keys(out).length) part(out);
+      for (const k of left) {
+        const [a, b] = pairs[k], ctl = new AbortController(), t = setTimeout(() => ctl.abort(), 8000);
+        try {
+          const r = await (await fetch(`https://router.project-osrm.org/route/v1/driving/${a[1]},${a[0]};${b[1]},${b[0]}?overview=simplified&geometries=polyline`, { signal: ctl.signal })).json(), x = r.routes[0];
+          out[k] = { mode: 'car', minutes: Math.ceil(x.duration / 60 * 1.2) + 5, estimated: false, g: x.geometry.length < 1500 ? x.geometry : undefined }; // 加上塞車和停車
+        } catch (e) { break; } finally { clearTimeout(t); }
+        await new Promise(r => setTimeout(r, 1000)); // 公用服務，每秒最多一次
+      }
+      return out;
+    },
+  };
+})();

@@ -1,0 +1,27 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<title>旅遊行程</title>
+<meta name="claude:search" content="規劃旅遊行程的網站：選地點、日期和喜好，挑景點和活動，排出每天的時間和交通，再自己調整。手機一次看一天，電腦可以並排看全部天數和地圖，也可以推薦住宿區域。">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex">
+<meta name="referrer" content="strict-origin-when-cross-origin">
+<!-- 這個檔案是公開的：裡面沒有金鑰和個人資料 -->
+<script>
+try { const t = localStorage.getItem('trip_theme'); if (t) document.documentElement.dataset.theme = t; } catch (e) { /* 不能存就跟著裝置 */ }
+</script>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<main id="app" tabindex="-1"></main>
+<div id="layer"></div>
+<div id="toast" role="status" aria-live="polite"></div>
+<script src="config.js"></script>
+<script src="schedule.js"></script>
+<script src="find.js"></script>
+<script src="store.js"></script>
+<script src="map.js"></script><script src="drag.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
