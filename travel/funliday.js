@@ -32,6 +32,12 @@ const Fun = (function () {
     }
     return out;
   }
+  /** 某一天的營業時間，照 Funliday 給的每一段寫出來 */
+  function open(o, date) {
+    if (!o) return ''; if (o.open_24_hours) return '24 小時'; if (!o.periods || !o.periods.length) return '';
+    const l = o.periods.filter(p => p.day === DAY[new Date(date + 'T12:00:00Z').getUTCDay()]); return l.length ? l.map(p => p.all_day ? '24 小時' : `${p.open} 到 ${p.closes_next_day ? '隔天 ' : ''}${p.close}`).join('、') : '公休';
+  }
+  const later = (hm, n) => { const m = Plan.toMin(hm) + n; return (m >= 1440 ? '隔天 ' : '') + String(Math.floor(m / 60) % 24).padStart(2, '0') + ':' + String(m % 60).padStart(2, '0'); };
   return {
     details: details, place: place, page: page,
     async search(q, at) {
@@ -47,7 +53,8 @@ const Fun = (function () {
       const stops = r.days.flatMap(d => d.stops), info = await details(stops.map(s => s.place_id), n => step(n, stops.length));
       const make = s => { const d = info[s.place_id], p = place(Object.assign({ name: s.name || '未命名地點' }, d, { id: s.place_id, category: s.category })); if (s.stay_minutes) p.minutes = Math.max(15, s.stay_minutes); if (/lunch|dinner/.test(s.role || '')) { p.kind = 'food'; p.after = s.role === 'dinner' ? '17:30' : '11:30'; } p.at = s.start_time || ''; return p; };
       const zone = Object.values(info).map(d => d.time_zone).find(Boolean), g = await one('get_city_guide', { city_id: r.destination.city_id }).catch(() => ({}));
-      return { days: r.days.map(d => d.stops.map(make)), timezone: zone || '', more: (g.sections || []).flatMap(s => s.items.filter(i => i.type === 'place' && i.location).map(i => place(i, { kind: s.section === 'must_eat_food' ? 'food' : 'sight', styles: ['classic'], reason: 'Funliday 城市指南推薦', caution: '開放時間待確認' }))) };
+      const row = (s, date) => { const d = info[s.place_id] || {}, p = make(s), stay = s.stay_minutes || p.minutes; delete p.at; return { id: String(s.place_id), name: p.name, at: s.start_time || '', end: s.start_time ? later(s.start_time, stay) : '', stay: stay, go: s.travel_minutes_from_prev || 0, hours: open(d.opening_hours, date), addr: d.address || '', guess: !!d.address_is_approximate, shut: !!d.may_be_closed, place: p }; };
+      return { draft: r.days.map(d => ({ date: d.date, city: r.destination.name, warn: (d.warnings || []).map(w => typeof w === 'string' ? w : w && w.message).filter(Boolean), stops: d.stops.map(s => row(s, d.date)) })), days: r.days.map(d => d.stops.map(make)), timezone: zone || '', more: (g.sections || []).flatMap(s => s.items.filter(i => i.type === 'place' && i.location).map(i => place(i, { kind: s.section === 'must_eat_food' ? 'food' : 'sight', styles: ['classic'], reason: 'Funliday 城市指南推薦', caution: '開放時間待確認' }))) };
     },
   };
 })();
