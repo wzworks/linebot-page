@@ -42,7 +42,7 @@
   }
 
   /** 線條圖示，Travel APP 團隊畫的 */
-  const ICO = { eye: 'M2.5 12s3.5-6 9.5-6 9.5 6 9.5 6-3.5 6-9.5 6-9.5-6-9.5-6zM12 9.5a2.5 2.5 0 1 0 0 5 2.5 2.5 0 0 0 0-5z', eyeoff: 'M4 4l16 16M9.5 6.4A9.6 9.6 0 0 1 12 6c6 0 9.5 6 9.5 6a16 16 0 0 1-2.8 3.4M6.3 7.9A15.5 15.5 0 0 0 2.5 12s3.5 6 9.5 6a9 9 0 0 0 4-.9', pen: 'M4.5 19.5l1-4L16 5l3 3L8.5 18.5zM14 7l3 3', trash: 'M5 7h14M9.5 7V4.5h5V7M7 7l.8 12.5h8.4L17 7M10.5 10.5v5.5M13.5 10.5v5.5', sat: 'M12 3.5a8.5 8.5 0 1 0 0 17 8.5 8.5 0 0 0 0-17zM3.8 10c4 1 5-1.5 8-1s1.5 3.5 4 4 3.5-.5 4.5-1M8 19.5c.5-3 3-3 5.5-2.5', undo: 'M8 5L4 9l4 4M4 9h10a5.5 5.5 0 0 1 0 11h-4', left: 'M15 5l-7 7 7 7', right: 'M9 5l7 7-7 7', x: 'M6 6l12 12M18 6L6 18', plus: 'M12 5v14M5 12h14', minus: 'M5 12h14', check: 'M5 12.5l4.5 4.5L19 7.5', find: 'M10.5 4a6.5 6.5 0 1 0 0 13 6.5 6.5 0 0 0 0-13zM15.5 15.5L20 20', layers: 'M12 4l8.5 4.5L12 13 3.5 8.5zM4 13l8 4.2 8-4.2', more: 'M5.5 12h.01M12 12h.01M18.5 12h.01', grip: 'M9 6h.01M15 6h.01M9 12h.01M15 12h.01M9 18h.01M15 18h.01', swap: 'M4 9h15l-4-4M20 15H5l4 4', bed: 'M3.5 18.5V6M3.5 15h17v3.5M20.5 15v-2.5a3 3 0 0 0-3-3H10V15M6.8 9.8h.01',
+  const ICO = { eye: 'M2.5 12s3.5-6 9.5-6 9.5 6 9.5 6-3.5 6-9.5 6-9.5-6-9.5-6zM12 9.5a2.5 2.5 0 1 0 0 5 2.5 2.5 0 0 0 0-5z', eyeoff: 'M4 4l16 16M9.5 6.4A9.6 9.6 0 0 1 12 6c6 0 9.5 6 9.5 6a16 16 0 0 1-2.8 3.4M6.3 7.9A15.5 15.5 0 0 0 2.5 12s3.5 6 9.5 6a9 9 0 0 0 4-.9', pen: 'M4.5 19.5l1-4L16 5l3 3L8.5 18.5zM14 7l3 3', trash: 'M5 7h14M9.5 7V4.5h5V7M7 7l.8 12.5h8.4L17 7M10.5 10.5v5.5M13.5 10.5v5.5', sat: 'M12 3.5a8.5 8.5 0 1 0 0 17 8.5 8.5 0 0 0 0-17zM3.8 10c4 1 5-1.5 8-1s1.5 3.5 4 4 3.5-.5 4.5-1M8 19.5c.5-3 3-3 5.5-2.5', undo: 'M8 5L4 9l4 4M4 9h10a5.5 5.5 0 0 1 0 11h-4', left: 'M15 5l-7 7 7 7', right: 'M9 5l7 7-7 7', x: 'M6 6l12 12M18 6L6 18', plus: 'M12 5v14M5 12h14', minus: 'M5 12h14', check: 'M5 12.5l4.5 4.5L19 7.5', find: 'M10.5 4a6.5 6.5 0 1 0 0 13 6.5 6.5 0 0 0 0-13zM15.5 15.5L20 20', pin: 'M12 21s-6.5-6-6.5-11a6.5 6.5 0 0 1 13 0c0 5-6.5 11-6.5 11zM12 12.300a2.300 2.300 0 1 0 0-4.600 2.300 2.300 0 0 0 0 4.600z', layers: 'M12 4l8.5 4.5L12 13 3.5 8.5zM4 13l8 4.2 8-4.2', more: 'M5.5 12h.01M12 12h.01M18.5 12h.01', grip: 'M9 6h.01M15 6h.01M9 12h.01M15 12h.01M9 18h.01M15 18h.01', swap: 'M4 9h15l-4-4M20 15H5l4 4', bed: 'M3.5 18.5V6M3.5 15h17v3.5M20.5 15v-2.5a3 3 0 0 0-3-3H10V15M6.8 9.8h.01',
     walk: 'M13 4.5h.01M9.5 20l2-5.5-2-2.5 1-4 3 .5 1.5 3 2.5 1M11.5 14.5l3 2 .8 3.5M10.5 8L8 9.5 7.5 12', transit: 'M7 4h10a2 2 0 0 1 2 2v8a3 3 0 0 1-3 3H8a3 3 0 0 1-3-3V6a2 2 0 0 1 2-2zM5 11h14M9 14h.01M15 14h.01M8 17l-2 3M16 17l2 3', car: 'M4 16v-3.5l2-5.5h12l2 5.5V16zM4 12.5h16M7 16v2M17 16v2M7.5 14.2h.01M16.5 14.2h.01', shrine: 'M3 6c6 2 12 2 18 0M5 10.5h14M7.5 7.3V20M16.5 7.3V20M12 7.5v3', tower: 'M12 3v4M9.5 20L12 7l2.5 13M8 20h8M10.2 14h3.6', park: 'M12 20v-7M12 14c-4 0-6-2-6-5a6 6 0 0 1 12 0c0 3-2 5-6 5z', food: 'M4 11h16a8 8 0 0 1-16 0zM8 20h8M9 7.5c-1-1.5 1-2 0-3.5M14 7.5c-1-1.5 1-2 0-3.5', castle: 'M4 20v-9h3V8h3V5h4v3h3v3h3v9zM10.5 20v-4h3v4', scooter: 'M6.5 19a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5zM18 19a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5zM9 16.5h6.5l-2.5-9h-2.5M4 12h6l2 4.5' };
   const ico = n => svg(`<svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="${ICO[n]}"${/more|grip/.test(n) ? ' stroke-width="3"' : ''}/></svg>`);
   /** 沒有照片時的小圖示 */
@@ -92,7 +92,7 @@
   }
 
   /* ---- 換頁和存檔 ---- */
-  function go(view, more) { Object.assign(S, { view: view, sel: null, gp: null, find: null, q: '', mapDays: view === S.view || view === 'pick' ? S.mapDays : null }, more); popShut(); layer.replaceChildren(); render(); scrollTo(0, 0); const t = app.querySelector('h1'); if (t) { t.tabIndex = -1; t.focus({ preventScroll: true }); } }
+  function go(view, more) { Object.assign(S, { view: view, at: null, atBody: null, pickMap: false, sel: null, gp: null, find: null, q: '', mapDays: view === S.view || view === 'pick' ? S.mapDays : null }, more); popShut(); layer.replaceChildren(); render(); scrollTo(0, 0); const t = app.querySelector('h1'); if (t) { t.tabIndex = -1; t.focus({ preventScroll: true }); } }
   let saving = Promise.resolve();
   function save() {
     const t = S.trip; t.updated = Date.now();
@@ -256,9 +256,25 @@
     const inPlan = new Set(t.days.flatMap(d => d.stops.map(s => s.place_id))), town = t.cities && S.city !== null && S.city !== undefined ? S.city : null;
     const l = town === null ? t.candidates : t.candidates.filter(p => p.city === town), styles = Object.keys(Plan.STYLES).filter(k => l.some(p => (p.styles || []).includes(k))), kinds = Object.keys(Plan.KINDS).filter(k => l.some(p => p.kind === k));
     const show = l.filter(p => (!S.style || (p.styles || []).includes(S.style)) && (!S.kind || p.kind === S.kind) && (add === null || !inPlan.has(p.place_id)));
-    const keep = f => { const y = scrollY; f(); render(); scrollTo(0, y); };
+    const keep = f => { const y = scrollY; if (f) f(); render(); scrollTo(0, y); };
     const n = t.chosen.length, want = t.settings.interests || [], fits = p => WANT.filter(([k]) => want.includes(k) && (p.kind === k || (p.tags || []).includes(k))).map(x => x[1]), none = WANT.filter(([k]) => want.includes(k) && !l.some(p => p.kind === k || (p.tags || []).includes(k))).map(x => x[1]);
-    return h('div', { class: 'wrap' }, head,
+    /* 旁邊的地圖：清單上有哪些，地圖就有哪些。S.at 是正在看的地點 */
+    const big = wide.matches, spots = show.filter(Plan.hasPos), mapped = spots.length > 0, onMap = mapped && (big || S.pickMap), at = mapped && spots.find(p => p.place_id === S.at) || null, card = h('div', { class: 'over atcard', role: 'region', 'aria-label': '地點介紹' });
+    const adds = p => { const on = t.chosen.includes(p.place_id); return add === null ? keep(() => { t.chosen = on ? t.chosen.filter(x => x !== p.place_id) : t.chosen.concat(p.place_id); save(); }) : addStop(p); };
+    const paint = () => { if (!onMap || !keptBox || !keptBox.isConnected) return; const now = spots.find(p => p.place_id === S.at) || null, low = keptBox.clientWidth < 640; mapBox = keptBox;
+      TripMap.draw(keptBox, { trip: 'pick' + t.trip_id, days: add === null ? [] : t.days, legs: t.legs, show: add === null ? [] : [add], hits: spots, hitNo: ['p', S.style, S.kind, town, add].join('|'), hit: now, got: new Set(add === null ? t.chosen : []), tapHit: p => locate(p, true), tap: () => {}, blank: () => locate(null), poi: () => locate(null), google: useG(), dark: S.mapDark && !(useG() && GMap.layers.sat), more: [], focus: now,
+        pad: { top: 70, bottom: 60, left: 50, right: 50 }, cover: { top: 60, bottom: low && now ? card.offsetHeight + (big ? 44 : 16) : 0, left: 0, right: !low && now ? 416 : 0 } }); };
+    const fill = p => { card.hidden = !p; if (!p) return card.replaceChildren(); const id = p.place_id + useG(); if (!S.atBody || S.atBody.id !== id) S.atBody = { id: id, e: aboutSpot(p) }; const on = add === null && t.chosen.includes(p.place_id);
+      card.replaceChildren(S.atBody.e, h('div', { class: 'gput' }, h('div', { class: 'pair' }, btn(big ? '關閉' : '先不要', () => locate(null), 'b2 min'), btn(add !== null ? '加入這天' : on ? '✓ 已加入' : '加入', () => adds(p), on ? 'min done' : 'min')))); };
+    const locate = (p, move) => { if (p && !onMap) { S.at = p.place_id; S.pickMap = true; S.pickY = scrollY; render(); return; } S.at = p ? p.place_id : null; app.querySelectorAll('.place.at').forEach(e => e.classList.remove('at')); const e = p && app.querySelector(`.place[data-id="${CSS.escape(p.place_id)}"]`); if (e) { e.classList.add('at'); if (move) e.scrollIntoView({ block: 'center', behavior: Math.abs(e.getBoundingClientRect().top) > innerHeight * 2 ? 'auto' : calm() }); } fill(p); paint(); };
+    const gl = onMap && (keptBox = keptBox || h('div', { class: 'mapbox' })), old = app.querySelector('.plist'), oy = old ? old.scrollTop : 0;
+    const side = onMap && h('section', { class: 'side', 'aria-label': '地圖' }, gl, h('div', { class: 'pktop' }, h('span', { class: 'pkn' }, `${spots.length} 個地點，按圓點看介紹`), layerBtn(() => keep(), true)), h('div', { class: 'corner' }, h('div', { class: 'zoom' }, ib('plus', '放大', () => TripMap.zoom(gl, 1)), ib('minus', '縮小', () => TripMap.zoom(gl, -1)))), card);
+    if (onMap) { fill(at); let hh = 0; new ResizeObserver(() => { const v = card.offsetHeight; if (v && hh && v > hh + 4 && keptBox && card.isConnected) { keptBox._look = undefined; paint(); } hh = v; }).observe(card); // 介紹讀好以後卡片會變高
+      queueMicrotask(() => { const e = app.querySelector('.plist'); if (e) e.scrollTop = oy; paint(); }); }
+    const foot = add === null && h('div', { class: 'foot' }, h('div', { class: 'pair' }, btn('幫我挑', () => build(true), 'b2', { disabled: !l.length }), btn(n ? `用這 ${n} 個排` : '選好再排', () => build(false), '', { disabled: !n })));
+    const flip = !big && mapped && btn(S.pickMap ? '看清單' : '看地圖', () => { if (S.pickMap) { S.pickMap = false; render(); scrollTo(0, S.pickY || 0); } else { S.pickMap = true; S.pickY = scrollY; render(); } }, 'min pkflip' + (foot ? '' : ' alone'));
+    if (!big && onMap) return h('div', { class: 'pk small' + (foot ? '' : ' nofoot') }, side, flip, foot);
+    const page = h('div', { class: 'wrap' }, head,
       t.cities && h('div', { class: 'chips', style: 'margin-top:12px', role: 'group', 'aria-label': '哪個地方' }, t.cities.map((c, i) => chip(c.place + (add === null && t.candidates.some(p => p.city === i && t.chosen.includes(p.place_id)) ? '・' + t.candidates.filter(p => p.city === i && t.chosen.includes(p.place_id)).length : ''), town === i, () => keep(() => { S.city = i; S.style = ''; S.kind = ''; })))),
       l.length ? [
         none.length > 0 && h('p', { class: 'note' }, `你想做的「${none.join('、')}」，在這附近的資料裡沒有找到。可以自己輸入店家或地點。`),
@@ -266,16 +282,23 @@
         h('div', { class: 'tabs' }, h('button', { type: 'button', 'aria-pressed': String(!S.kind), onclick: () => keep(() => { S.kind = ''; }) }, '全部'), kinds.map(k => h('button', { type: 'button', 'aria-pressed': String(S.kind === k), onclick: () => keep(() => { S.kind = k; }) }, Plan.KINDS[k].name))),
         show.map(p => {
           const on = t.chosen.includes(p.place_id), risk = (Plan.KINDS[p.kind] || {}).risk;
-          const tap = () => add === null ? keep(() => { t.chosen = on ? t.chosen.filter(x => x !== p.place_id) : t.chosen.concat(p.place_id); save(); }) : addStop(p);
-          return h('div', { class: 'place' + (on && add === null ? ' on' : '') }, photo(p),
-            h('button', { type: 'button', class: 'hit', 'aria-pressed': add === null ? String(on) : null, onclick: tap }, h('b', {}, p.name), h('div', { class: 'tag' }, (p.visited ? ['去過'] : []).concat(p.kind !== 'sight' ? [(Plan.KINDS[p.kind] || { name: '活動' }).name] : [], (p.styles || []).map(k => Plan.STYLES[k]).filter(Boolean)).join('・')), h('p', { style: 'font-size:15px' }, p.reason), fits(p).length > 0 && h('p', { class: 'sm fit' }, '符合你想做的：' + fits(p).join('、')), h('p', { class: 'sm ' + (p.confidence === 'unsure' ? 'warn' : 'mut') }, [long(p.minutes), p.confidence === 'unsure' ? '待確認' : '', risk ? '報名前看清楚限制' : '', p.caution].filter(Boolean).join('・'))),
+          const tap = () => adds(p), here = Plan.hasPos(p), see = () => locate(p);
+          return h('div', { class: 'place' + (on && add === null ? ' on' : '') + (at === p ? ' at' : ''), 'data-id': p.place_id }, here ? h('button', { type: 'button', class: 'pic', 'aria-label': `在地圖上看${p.name}`, onclick: see }, photo(p), h('span', {}, ico('pin'), '看位置')) : photo(p),
+            h('button', { type: 'button', class: 'hit', 'aria-pressed': add === null && !(big && here) ? String(on) : null, onclick: big && here ? see : tap }, h('b', {}, p.name), h('div', { class: 'tag' }, (p.visited ? ['去過'] : []).concat(p.kind !== 'sight' ? [(Plan.KINDS[p.kind] || { name: '活動' }).name] : [], (p.styles || []).map(k => Plan.STYLES[k]).filter(Boolean)).join('・')), h('p', { style: 'font-size:15px' }, p.reason), fits(p).length > 0 && h('p', { class: 'sm fit' }, '符合你想做的：' + fits(p).join('、')), h('p', { class: 'sm ' + (p.confidence === 'unsure' ? 'warn' : 'mut') }, [long(p.minutes), p.confidence === 'unsure' ? '待確認' : '', risk ? '報名前看清楚限制' : '', p.caution].filter(Boolean).join('・'))),
             h('div', { class: 'act' }, btn(add !== null ? '加入這天' : on ? '✓ 已加入' : '加入', tap, on && add === null ? 'min done' : 'min', { 'aria-label': (on && add === null ? '取消 ' : '加入 ') + p.name }), btn(p.visited ? '沒去過' : '去過', () => keep(() => { p.visited = !p.visited; if (p.visited) t.chosen = t.chosen.filter(x => x !== p.place_id); Store.visited(p, p.visited).catch(e => toast(e.message)); save(); }), 'b2 min'), btn('來源', () => sources(p), 'b2 min')));
         }),
         !show.length && h('p', { class: 'empty mut' }, '這個分類沒有找到地點，換一個看看。'),
       ] : h('div', { class: 'empty' }, h('h2', {}, /太忙/.test(S.fail) ? '現在查不到' : S.fail ? '沒有找到景點' : '還沒有景點'), h('p', { class: 'mut' }, S.fail || '可以自己輸入想去的地方。'), S.fail && S.form && btn('再找一次', () => create(h('p'), S.byFun), '', { style: 'width:100%;margin-top:16px' }), S.fail && S.byFun && S.form && btn('改用「找景點」', () => create(h('p')), 'b2', { style: 'width:100%;margin-top:16px' }), S.fail && btn('換地點', () => go('new'), '', { style: 'width:100%;margin-top:16px' })),
       add !== null && btn('自己輸入', () => own(add), 'b2', { style: 'width:100%;margin-top:14px' }),
       add === null && l.length > 0 && h('section', { class: 'askbox', 'aria-label': '請 Funliday 排' }, h('h2', {}, '請 Funliday 排'), h('p', { class: 'mut sm' }, '選好喜歡的地方後，在這裡說你的需求，會排成每天的行程草稿。'), composer()),
-      add === null && h('div', { class: 'foot' }, h('div', { class: 'pair' }, btn('幫我挑', () => build(true), 'b2', { disabled: !l.length }), btn(n ? `用這 ${n} 個排` : '選好再排', () => build(false), '', { disabled: !n }))));
+      !onMap && foot, flip);
+    return onMap ? h('div', { class: 'pk' }, h('div', { class: 'plist' }, page, foot), side) : page;
+  }
+  /** 挑景點時，地圖上那張介紹卡的內容。Google 的評分和照片按了才查，才會算一次額度 */
+  function aboutSpot(p) {
+    const g = h('div', { class: 'gsee' }), back = () => { g.replaceChildren(useG() ? btn('看 Google 評分和照片', ask, 'b2 min', { style: 'width:100%' }) : h('a', { class: 'btn b2 min', style: 'width:100%', href: gmap(p), target: '_blank', rel: 'noopener noreferrer' }, '用 Google 地圖看照片和評價')); };
+    const ask = () => { const note = h('p', { class: 'mut sm' }, 'Google 找到這些，按一個看照片和評價。'), list = GMap.search(p.local_name || p.name, { lat: p.lat, lng: p.lng, r: 500 }, 3, (l, why) => { note.textContent = why || (l.length ? note.textContent : 'Google 沒有找到這個地點。'); }, x => g.replaceChildren(GMap.card(x.id))); g.replaceChildren(note, h('div', { class: 'hits' }, list)); }; back();
+    return h('div', { class: 'gtop' }, p.img && photo(p, true), h('div', { class: 'bar' }, !p.img && photo(p), h('div', { style: 'flex:1' }, h('b', { style: 'font-size:20px' }, p.name), h('p', { class: 'mut sm' }, [(p.styles || []).map(k => Plan.STYLES[k]).filter(Boolean).join('、'), long(p.minutes), p.caution].filter(Boolean).join('・')))), p.reason && h('p', { style: 'font-size:15px;margin-top:6px' }, p.reason), tales(p), credit(p), g);
   }
   const credit = p => p.img && h('p', { class: 'mut sm' }, '照片：', /^https?:/.test(p.img) ? '交通部觀光署公開資料' : h('a', { href: 'https://commons.wikimedia.org/wiki/File:' + encodeURIComponent(p.img.replace(/ /g, '_')), target: '_blank', rel: 'noopener noreferrer', style: 'color:var(--main);font-weight:700' }, '維基共享資源（作者和授權）'));
   function sources(p) {
@@ -426,16 +449,21 @@
   function pickDay(i, f) { S.mapDays = i === null ? null : [i]; if (i !== null) { S.day = S.show = i; const k = S.trip.days.findIndex(d => d.stops.some(x => x.stop_id === S.sel)); if (k !== i) S.sel = null; } f(); }
   const dayPick = f => { const now = S.mapDays && S.mapDays.length ? S.mapDays[0] : null; return S.trip.days.length > 1 && h('div', { class: 'pickday', role: 'group', 'aria-label': '地圖顯示哪一天' }, h('button', { type: 'button', 'aria-pressed': String(now === null), onclick: () => pickDay(null, f) }, '全部'), S.trip.days.map((d, i) => h('button', { type: 'button', style: '--c:' + TripMap.color(i), 'aria-pressed': String(now === i), 'aria-label': `第 ${i + 1} 天`, onclick: () => pickDay(i, f) }, md(d.date)))); };
   const clearFind = f => { S.find = S.gp = S.spot = null; S.q = ''; f({}); };
-  /** 地圖上面：搜尋欄、圖層、分類 */
-  const mapTools = (f, thin) => {
+  /** 圖層按鈕：換地圖、深淺、Google 的圖層。few：挑景點頁用，少幾項 */
+  const layerBtn = (f, few) => {
     const mapLook = dark => { S.mapDark = dark; keepSize('trip_maplook', dark ? 'dark' : 'light'); f({}); };
     /* Google 的圖層：衛星和大眾運輸，可以一起開。還在 OpenFreeMap 時，按了就換到 Google */
     const gLayers = () => { if (!GMap.ok()) return []; const g = useG(), L = GMap.layers;
       return [{ title: 'Google 圖層，可以一起開', tiles: [['衛星', 'sat', 'sat'], ['大眾運輸', 'transit', 'transit']].map(([n, i, k]) => [n, i, g && L[k], () => { L[k] = useG() ? !L[k] : true; keepSize('trip_glayers', JSON.stringify(L)); if (!useG()) { popShut(); swapMap(false); } else if (k === 'sat' && S.mapDark) { popShut(true); f({}); } else GMap.over(); return L[k]; }]) }]; };
     const swapMap = plain => { if (S.plain === plain) return; S.plain = plain; S.gp = null; keepSize('trip_map', plain ? 'plain' : 'google'); const c = S.find && S.find.c, open = S.find && S.find.open; if (S.find && !S.find.best) S.find = null; f({}); if (c && !S.find) { look(c); if (!open && S.find) { S.find.open = false; f({}); } } };
+    const layers = ib('layers', '地圖設定', () => menu(layers, '地圖設定', [['OpenFreeMap', !useG(), () => swapMap(true)], ...(GMap.ok() || !few ? [['Google', useG(), GMap.ok() ? () => swapMap(false) : () => google(null)]] : []), ['淺色地圖', !S.mapDark, () => mapLook(false)], ['深色地圖', S.mapDark, () => mapLook(true)], ...gLayers(), ...(few ? [] : [['顯示推薦景點的小圓點', !S.noMore, () => { S.noMore = !S.noMore; if (!S.find) S.spot = null; f({}); }]])]), 'float', { 'aria-haspopup': 'menu' });
+    return layers;
+  };
+  /** 地圖上面：搜尋欄、圖層、分類 */
+  const mapTools = (f, thin) => {
     const wipe = ib('x', '清除搜尋', () => { clearFind(f); const e = app.querySelector('[data-k=q]'); if (e) e.focus(); }, '', { hidden: !S.q && !S.find });
     const q = h('input', { type: 'search', maxlength: 40, 'aria-label': '在地圖上搜尋', placeholder: '搜尋景點、餐廳、地址', value: S.q, enterkeyhint: 'search', autocomplete: 'off', 'data-k': 'q', oninput: () => { S.q = q.value; wipe.hidden = !S.q && !S.find; }, onfocus: () => { cats.hidden = false; edge(); } });
-    const layers = ib('layers', '地圖設定', () => menu(layers, '地圖設定', [['OpenFreeMap', !useG(), () => swapMap(true)], ['Google', useG(), GMap.ok() ? () => swapMap(false) : () => google(null)], ['淺色地圖', !S.mapDark, () => mapLook(false)], ['深色地圖', S.mapDark, () => mapLook(true)], ...gLayers(), ['顯示推薦景點的小圓點', !S.noMore, () => { S.noMore = !S.noMore; if (!S.find) S.spot = null; f({}); }]]), 'float', { 'aria-haspopup': 'menu' });
+    const layers = layerBtn(f);
     const one = (k, name, on, go2) => h('button', { type: 'button', class: 'cat', 'data-k': 'c' + k, tabindex: '-1', 'aria-pressed': String(on), onclick: go2 }, name);
     const row = h('div', { role: 'toolbar', 'aria-label': '地圖上只顯示哪一類', onscroll: () => { S.catX = row.scrollLeft; edge(); } },
       one('best', '推薦景點', !!S.find && !!S.find.best, () => { if (S.find && S.find.best) clearFind(f); else { S.q = ''; S.find = { no: ++findNo, c: { k: 'best', name: '推薦景點' }, best: true, hits: [], open: true, note: '' }; S.gp = S.sel = S.spot = null; toastEl.className = ''; if (S.sheet !== 'half') S.sheet = 'half'; f({}); } }),
@@ -790,7 +818,7 @@
   function trip() {
     const t = S.trip, lose = lostSpots(t).length, gl = keptBox = keptBox || h('div', { class: 'mapbox' }), home = async () => { try { S.trips = await Store.list(); } catch (e) { toast(e.message); } go('home'); };
     const has = t.days.some(x => x.stops.some(Plan.hasPos)), sel = (t.days[S.day] || t.days[0]).stops.find(s => s.stop_id === S.sel && Plan.hasPos(s)), big = wide.matches;
-    const old = app.querySelector('.cols'), ox = old ? old.scrollLeft : 0, oy = old ? old.scrollTop : 0, od = app.querySelector('.draft'), dy = od ? od.scrollTop : 0, oh = app.querySelector('.hits'), hy = oh ? oh.scrollTop : 0, act = document.activeElement, key = act && app.contains(act) && act.getAttribute('data-k'), caret = key === 'q' || act && act.id === 't_name' ? act.selectionStart : null;
+    const oldSlim = !!app.querySelector('.board.slim'), old = app.querySelector('.cols'), ox = old ? old.scrollLeft : 0, oy = old ? old.scrollTop : 0, od = app.querySelector('.draft'), dy = od ? od.scrollTop : 0, oh = app.querySelector('.hits'), hy = oh ? oh.scrollTop : 0, act = document.activeElement, key = act && app.contains(act) && act.getAttribute('data-k'), caret = key === 'q' || act && act.id === 't_name' ? act.selectionStart : null;
     const cols = h('div', { class: 'cols', tabindex: '-1' }, t.days.map((x, i) => h('section', { class: 'col', style: '--c:' + TripMap.color(i), 'aria-label': `第 ${i + 1} 天` },
       h('div', { class: 'colhead' }, h('h2', {}, `${md(x.date)}（${wd(x.date)}）`), h('span', { class: 'mut sm' }, `第 ${i + 1} 天`), t.days.length > 1 && h('button', { type: 'button', class: 'swap', 'aria-label': `第 ${i + 1} 天和別天對調`, onclick: () => swapWith(i) }, ico('swap'), '對調'), t.days.length > 1 && ib('grip', `拉動第 ${i + 1} 天，和別天對調`, () => {}, 'grip day', { 'data-k': 'd' + i, title: '拖拉可以整天對調', onkeydown: e => { const k = i + ({ ArrowLeft: -1, ArrowRight: 1 }[e.key] || 0); if (k !== i && t.days[k]) { e.preventDefault(); S.show = k; swap(i, k); const b = app.querySelector(`[data-k=d${k}]`); if (b) b.focus({ preventScroll: true }); } } })),
       t.cities && h('b', { class: 'cityname' }, t.cities[x.city].place),
@@ -825,9 +853,13 @@
     if (!big) {
       const flip = has && h('button', { type: 'button', class: 'btn b2 min flip', onclick: () => sheetEl.to(S.sheet === 'peek' ? 'half' : 'peek') }, S.sheet === 'peek' ? '看行程' : '看地圖');
       if (card && S.sheet === 'peek') S.sheet = 'half';
-      const page = !has; top2.append(...[head, h('div', { class: 'dayrow' }, pick || h('span', { style: 'flex:1' }), flip)].filter(Boolean));
-      const board = h('div', { class: 'board' }, !page && h('button', { type: 'button', class: 'grab', 'aria-label': '拉動面板，按一下換高度', onclick: () => sheetEl.to({ half: 'full', full: card ? 'half' : 'peek', peek: 'half' }[S.sheet]) }), card ? h('div', { class: 'mapinfo' + (full ? ' list' : '') }, card) : [top2, tools, seg, fix, seeD ? draftPanel() : cols]);
+      const body = card ? null : seeD ? draftPanel() : cols, page = !has; top2.append(...[h('div', { class: 'roll' }, head), h('div', { class: 'dayrow' }, pick || h('span', { style: 'flex:1' }), flip)].filter(Boolean));
+      const board = h('div', { class: 'board' }, !page && h('button', { type: 'button', class: 'grab', 'aria-label': '拉動面板，按一下換高度', onclick: () => sheetEl.to({ half: 'full', full: card ? 'half' : 'peek', peek: 'half' }[S.sheet]) }), card ? h('div', { class: 'mapinfo' + (full ? ' list' : '') }, card) : [top2, h('div', { class: 'roll' }, h('div', {}, tools, seg, fix)), body]);
       const el = h('div', { class: 'tp phone' + (page ? ' page' : '') }, map, board); if (!page) sheetEl = sheetOf(el, board, top2, flip, !!card);
+      /* 往下滑：名稱和按鈕收起來，只留日期；滑回最上面再出現。收起來之後還要能捲，才不會一直跳 */
+      const mark = () => { const m = cols.scrollLeft + cols.clientWidth / 2, i = [...cols.children].findIndex(c => c.offsetLeft + c.offsetWidth + 8 >= m); top2.querySelectorAll('.pickday button').forEach((b, k) => b.classList.toggle('now', k === i + 1)); };
+      const slim = () => { if (!body || !board.isConnected) return; const on = board.classList.contains('slim'), y = body.scrollTop; if (on) { if (y < 4) board.classList.remove('slim'); } else if (y > 24) { const save = [...board.querySelectorAll('.roll')].reduce((a, e) => a + e.offsetHeight, 0); if (body.scrollHeight - body.clientHeight > save + 40) board.classList.add('slim'); } };
+      if (body) { if (oldSlim) board.classList.add('slim'); body.addEventListener('scroll', slim, { passive: true }); cols.addEventListener('scroll', mark, { passive: true }); setTimeout(() => { slim(); mark(); }, 0); }
       let tick; cols.addEventListener('scroll', () => { clearTimeout(tick); tick = setTimeout(() => { // 滑到哪一天，地圖就看哪一天
         if (!S.mapDays || !cols.isConnected || cols.classList.contains('dragging')) return; const m = cols.scrollLeft + cols.clientWidth / 2, i = [...cols.children].findIndex(c => c.offsetLeft + c.offsetWidth + 8 >= m); if (i < 0 || S.mapDays[0] === i) return;
         S.mapDays = [i]; S.day = i; render(); }, 160); }, { passive: true });
@@ -951,7 +983,7 @@
         const web = (text, url) => h('a', { href: url, target: '_blank', rel: 'noopener noreferrer', style: 'color:var(--main);font-weight:700' }, text);
         if (!r.text) return box.replaceChildren(h('h3', {}, '介紹'), h('p', { class: 'sm' }, '這裡沒有中文介紹。', web('看外文的維基百科', r.url)));
         const text = h('p', { class: 'memo' }, r.text), more = h('button', { type: 'button', class: 'btn min b2', 'aria-expanded': 'false', onclick: () => { const open = text.classList.toggle('all'); more.textContent = open ? '收起來' : '看全部'; more.setAttribute('aria-expanded', open); } }, '看全部');
-        const add = h('button', { type: 'button', class: 'btn min b2', onclick: () => { const had = memo.value.trim(); memo.value = ((had ? had + '\n' : '') + r.text).slice(0, 960) + `\n（${r.from}）`; put(); add.disabled = true; add.textContent = '已放進備註'; } }, '放進備註');
+        const add = memo && h('button', { type: 'button', class: 'btn min b2', onclick: () => { const had = memo.value.trim(); memo.value = ((had ? had + '\n' : '') + r.text).slice(0, 960) + `\n（${r.from}）`; put(); add.disabled = true; add.textContent = '已放進備註'; } }, '放進備註');
         box.replaceChildren(h('h3', {}, '介紹'), text, h('p', { class: 'mut sm', style: 'margin-top:6px' }, '來源：', r.url ? web(r.from, r.url) : r.from, r.cc && '，' + r.cc), h('div', { class: 'pair', style: 'margin-top:8px' }, more, add));
         if (box.isConnected && text.scrollHeight <= text.clientHeight + 2) more.remove();
       }).catch(() => { box.replaceChildren(h('h3', {}, '介紹'), h('p', { class: 'mut sm' }, '現在查不到介紹。'), btn('再試一次', ask, 'min b2')); });
@@ -1085,15 +1117,16 @@
     const v = { home: home, new: form, pick: pick, trip: trip, talk: talk }[S.view]();
     app.replaceChildren(...[].concat(v));
   }
+  const stay2 = () => { const y = scrollY; render(); scrollTo(0, y); };
   const hot = window.claude && window.claude.hot; // 預覽頁更新時，填到一半的表單還在
   if (hot && hot.snapshot) hot.snapshot(() => ({ form: S.view === 'new' ? S.form : null }));
   if (hot && hot.ready) hot.ready(d => { if (d && d.form) { S.form = d.form; S.view = 'new'; render(); } });
-  [wide, matchMedia('(prefers-color-scheme:dark)')].forEach(q => q.addEventListener('change', () => { if (/trip|home/.test(S.view) && !layer.firstChild) render(); }));
+  [wide, matchMedia('(prefers-color-scheme:dark)')].forEach(q => q.addEventListener('change', () => { if (/trip|home|pick/.test(S.view) && !layer.firstChild) render(); }));
   (async () => {
     try {
       await Store.start(); S.trips = await Store.list();
-      GMap.onFail(() => { S.gp = null; toast('Google 地圖現在不能用，先改用 OpenFreeMap。'); if (S.view === 'trip' && !layer.firstChild) render(); });
-      Store.mapKey().then(k => { GMap.set(k); if (k && S.view === 'trip' && !layer.firstChild) render(); });
+      GMap.onFail(() => { S.gp = null; toast('Google 地圖現在不能用，先改用 OpenFreeMap。'); if (/trip|pick/.test(S.view) && !layer.firstChild) stay2(); });
+      Store.mapKey().then(k => { GMap.set(k); if (k && /trip|pick/.test(S.view) && !layer.firstChild) stay2(); });
       Store.onLeave(() => S.view === 'home' ? null : S.view === 'new' || S.busy ? { form: S.form } : { trip: S.trip, view: S.view, day: S.day, form: S.view === 'pick' ? S.form : null });
       const w = Store.resume();
       if (w && w.trip) { S.trip = w.trip; S.form = w.form; go(w.view, { day: w.day || 0, addTo: null, city: w.trip.cities ? 0 : null }); await save(); toast('已重新登入，剛剛的修改還在。'); return; }

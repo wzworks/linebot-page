@@ -36,11 +36,11 @@ const GMap = (function () {
       await load(); if (bad) return false;
       if (!box._g) {
         const div = document.createElement('div'); div.className = 'gg'; box.append(div);
-        box._g = new google.maps.Map(div, { center: { lat: x.pins[0].s.lat, lng: x.pins[0].s.lng }, zoom: 13, mapTypeControl: false, streetViewControl: false, fullscreenControl: false, rotateControl: false, zoomControl: false, cameraControl: false, gestureHandling: 'greedy', clickableIcons: true });
+        box._g = new google.maps.Map(div, { center: x.pins[0] ? { lat: x.pins[0].s.lat, lng: x.pins[0].s.lng } : { lat: x.hits[0].lat, lng: x.hits[0].lng }, zoom: 13, mapTypeControl: false, streetViewControl: false, fullscreenControl: false, rotateControl: false, zoomControl: false, cameraControl: false, gestureHandling: 'greedy', clickableIcons: true });
         // 帳單停用或超過上限時，Google 會在地圖上蓋一個錯誤視窗，看到就改用原本的地圖
         const eye = new MutationObserver(() => { if (div.querySelector('.gm-err-container,.dismissButton')) { eye.disconnect(); broke('帳單或額度'); } }); eye.observe(div, { childList: true, subtree: true }); setTimeout(() => eye.disconnect(), 60000);
         box._g.addListener('dragstart', () => { box._moved = true; }); div.addEventListener('wheel', () => { box._moved = true; }, { passive: true }); div.addEventListener('dblclick', () => { box._moved = true; }); div.addEventListener('touchmove', () => { box._moved = true; }, { passive: true });
-        box._g.addListener('idle', () => TripMap.label(box, box._gtags || []));
+        box._g.addListener('idle', () => { if (box._peek && box.classList.contains('g')) peek(box); TripMap.label(box, box._gtags || []); });
         new ResizeObserver(() => { clearTimeout(box._gre); if (box.clientWidth && box.clientHeight) box._gre = setTimeout(() => { if (box.classList.contains('g') && box.isConnected) fit(box); }, 150); }).observe(box);
         box._g.addListener('click', e => { if (!e.placeId) return box._want[1].blank(); e.stop(); box._want[1].poi({ id: e.placeId, lat: e.latLng.lat(), lng: e.latLng.lng() }); });
       }
@@ -58,7 +58,7 @@ const GMap = (function () {
       const tag = TripMap.tag;
       x.more.forEach(p => { const on = p.place_id === o.spot, b = pin('spot' + (on ? ' on' : ''), '', '推薦景點，' + p.name, p, '', () => box._want[1].tapMore(p), on ? 5 : 1); b.title = p.name; if (on) tag(b, p.name); });
       x.pins.forEach(p => { const on = p.s.stop_id === o.sel, b = pin('pin' + (on ? ' on' : p.dim ? ' dim' : ''), p.no, `第 ${p.day + 1} 天第 ${p.no} 個，${p.s.name}`, p.s, color(p.day), () => box._want[1].tap(p.s, p.day), on ? 6 : p.dim ? 2 : 3); if (on || (!p.dim && o.show.length === 1)) tag(b, p.s.name); });
-      (o.hits || []).forEach(p => { const on = !!o.hit && o.hit.lat === p.lat && o.hit.lng === p.lng, b = pin('spot hit' + (on ? ' on' : ''), '', '找到的地點' + (p.name ? '，' + p.name : ''), p, '', () => box._want[1].tapHit(p), on ? 8 : 7); if (on && p.name) tag(b, p.name); });
+      (o.hits || []).forEach(p => { const on = !!o.hit && o.hit.lat === p.lat && o.hit.lng === p.lng, got = !!o.got && o.got.has(p.place_id), b = pin('spot hit' + (got ? ' got' : '') + (on ? ' on' : ''), got ? '✓' : '', (o.got ? '景點' : '找到的地點') + (p.name ? '，' + p.name : '') + (got ? '，已加入' : ''), p, '', () => box._want[1].tapHit(p), on ? 8 : 7); if (on && p.name) tag(b, p.name); });
       x.homes.forEach(h => { pin('pin home' + (h.dim ? ' dim' : ''), '', '住宿：' + h.name, h, 'var(--main)', null, 2).innerHTML = TripMap.BED; });
       box._gtags = pins; fit(box);
       return true;
@@ -66,9 +66,13 @@ const GMap = (function () {
   }
   function fit(box) {
     const m = box._g, to = TripMap.target(box, box._gfit);
-    if (to) { box._gfit = to.key; const [[w, s], [e, n]] = to.box; if (w === e && s === n) { m.setCenter({ lat: s, lng: w }); m.setZoom(to.zoom); } else m.fitBounds({ west: w, south: s, east: e, north: n }, to.pad); }
-    else { const pr = m.getProjection && m.getProjection(), c = m.getCenter && m.getCenter(); if (pr && c) TripMap.look(box, (x, y) => m.panBy(x, y), p => { const k = Math.pow(2, m.getZoom()), a = pr.fromLatLngToPoint(new google.maps.LatLng(p.lat, p.lng)), b = pr.fromLatLngToPoint(c); return { x: (a.x - b.x) * k + box.clientWidth / 2, y: (a.y - b.y) * k + box.clientHeight / 2 }; }); }
+    if (to) { box._gfit = to.key; box._look = undefined; box._peek = true; const [[w, s], [e, n]] = to.box; if (w === e && s === n) { m.setCenter({ lat: s, lng: w }); m.setZoom(to.zoom); } else m.fitBounds({ west: w, south: s, east: e, north: n }, to.pad); }
+    else peek(box);
     TripMap.label(box, box._gtags || []);
+  }
+  /** 選到的點被卡片或邊緣蓋住，就把地圖移一點 */
+  function peek(box) {
+    const m = box._g; box._peek = false; { const pr = m.getProjection && m.getProjection(), c = m.getCenter && m.getCenter(); if (pr && c) TripMap.look(box, (x, y) => m.panBy(x, y), p => { const k = Math.pow(2, m.getZoom()), a = pr.fromLatLngToPoint(new google.maps.LatLng(p.lat, p.lng)), b = pr.fromLatLngToPoint(c); return { x: (a.x - b.x) * k + box.clientWidth / 2, y: (a.y - b.y) * k + box.clientHeight / 2 }; }); }
   }
   /** Google 的景點介紹：先用完整版（可能有好幾張照片，還有地址、營業時間、評論），讀不到再改用只有一張照片的精簡版。
       兩種都是每載入一次算一次 Places UI Kit Query，顯示幾個欄位都一樣。Advanced 開頭的元件比較貴，不要用。內容程式讀不到，只能顯示。 */

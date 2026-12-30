@@ -38,16 +38,16 @@ const TripMap = (function () {
     return { more: [], pins: pins, roads: roads, homes: homes };
   }
   /** 要放進畫面的範圍：正在看的那幾天。那天還沒有位置就看全部 */
-  function bounds(x) { const lit = x.pins.some(p => !p.dim), on = p => !lit || !p.dim, l = x.pins.filter(on).map(p => [p.s.lng, p.s.lat]).concat(x.homes.filter(on).map(h => [h.lng, h.lat])); return [[Math.min(...l.map(p => p[0])), Math.min(...l.map(p => p[1]))], [Math.max(...l.map(p => p[0])), Math.max(...l.map(p => p[1]))]]; }
+  function bounds(x) { if (!x.pins.length) { const a = x.hits.map(p => p.lng), b = x.hits.map(p => p.lat); return [[Math.min(...a), Math.min(...b)], [Math.max(...a), Math.max(...b)]]; } const lit = x.pins.some(p => !p.dim), on = p => !lit || !p.dim, l = x.pins.filter(on).map(p => [p.s.lng, p.s.lat]).concat(x.homes.filter(on).map(h => [h.lng, h.lat])); return [[Math.min(...l.map(p => p[0])), Math.min(...l.map(p => p[1]))], [Math.max(...l.map(p => p[0])), Math.max(...l.map(p => p[1]))]]; }
 
   function sketch(box, x, sel, tap) {
     const W = box.clientWidth || 390, H = box.clientHeight || 300, NS = 'http://www.w3.org/2000/svg', [[x0, y0], [x1, y1]] = bounds(x), k = Math.cos(y0 * Math.PI / 180);
     const el = (n, a, p) => { const e = document.createElementNS(NS, n); for (const i in a) e.setAttribute(i, a[i]); if (p) p.append(e); return e; };
     const scale = Math.min((W - 80) / Math.max((x1 - x0) * k, .004), (H - 80) / Math.max(y1 - y0, .004)), X = p => W / 2 + (p[0] - (x0 + x1) / 2) * k * scale, Y = p => H / 2 - (p[1] - (y0 + y1) / 2) * scale;
-    const svg = el('svg', { viewBox: `0 0 ${W} ${H}`, role: 'img', 'aria-label': '路線簡圖' });
+    const o2 = box._want[1], svg = el('svg', { viewBox: `0 0 ${W} ${H}`, role: 'img', 'aria-label': '路線簡圖' });
     x.roads.forEach(r => el('path', { d: 'M' + r.geometry.coordinates.map(p => X(p).toFixed(1) + ' ' + Y(p).toFixed(1)).join('L'), fill: 'none', stroke: r.properties.c, opacity: r.properties.dim ? .35 : 1, 'stroke-width': r.properties.big ? 6 : 4, 'stroke-dasharray': r.properties.ride ? '2 8' : 'none', 'stroke-linecap': 'round' }, svg));
     x.more.forEach(p => { const q = [p.lng, p.lat], e = el('circle', { class: 'spot', cx: X(q), cy: Y(q), r: 8, fill: '#8FA3AD', stroke: '#fff', 'stroke-width': 2, style: 'cursor:pointer' }, svg); e.addEventListener('click', () => box._want[1].tapMore(p)); });
-    (box._want[1].hits || []).forEach(p => { const q = [p.lng, p.lat], e = el('circle', { class: 'spot hit', cx: X(q), cy: Y(q), r: 9, fill: 'var(--card)', stroke: 'var(--main)', 'stroke-width': 3, style: 'cursor:pointer' }, svg); e.addEventListener('click', () => box._want[1].tapHit(p)); });
+    (box._want[1].hits || []).forEach(p => { const q = [p.lng, p.lat], e = el('circle', { class: 'spot hit', cx: X(q), cy: Y(q), r: 9, fill: o2.got && o2.got.has(p.place_id) ? 'var(--main)' : 'var(--card)', stroke: 'var(--main)', 'stroke-width': 3, style: 'cursor:pointer' }, svg); e.addEventListener('click', () => box._want[1].tapHit(p)); });
     x.pins.slice().sort((a, b) => (a.s.stop_id === sel) - (b.s.stop_id === sel)).forEach(p => { const q = [p.s.lng, p.s.lat], g = el('g', { style: 'cursor:pointer', opacity: p.dim && p.s.stop_id !== sel ? .4 : 1 }, svg); el('circle', { cx: X(q), cy: Y(q), r: p.s.stop_id === sel ? 18 : 14, fill: color(p.day), stroke: '#fff', 'stroke-opacity': .6, 'stroke-width': 1 }, g); el('text', { x: X(q), y: Y(q) + 5, 'text-anchor': 'middle', 'font-weight': 700, 'font-size': 13, fill: 'var(--onday)' }, g).textContent = p.no; g.addEventListener('click', () => tap(p.s, p.day)); });
     box.querySelectorAll('svg.plain').forEach(e => e.remove()); svg.classList.add('plain'); box.prepend(svg);
   }
@@ -65,10 +65,10 @@ const TripMap = (function () {
 
   /** o：{days, legs, show：[第幾天…], sel, tap, free：可以單指拖動, pad} */
   async function draw(box, o) {
-    const dark = !!o.dark, x = shape(o.days, o.legs, o.show, dark); x.more = o.more || [];
-    box.classList.toggle('none', !x.pins.length); box.dataset.look = dark ? 'dark' : 'light'; // 地圖的深淺自己設定，不跟頁面；圓點和標籤的顏色也跟著地圖
+    const dark = !!o.dark, x = shape(o.days, o.legs, o.show, dark); x.more = o.more || []; x.hits = o.hits || []; const none = !x.pins.length && !x.hits.length;
+    box.classList.toggle('none', none); box.dataset.look = dark ? 'dark' : 'light'; // 地圖的深淺自己設定，不跟頁面；圓點和標籤的顏色也跟著地圖
     box._want = [x, o];
-    if (!x.pins.length) return;
+    if (none) return;
     if (o.google) {
       if (box.clientWidth && !box._g) sketch(box, x, o.sel, o.tap);
       if (await GMap.draw(box, x, o, color, dark, bounds)) { box.classList.toggle('g', !!box._want[1].google); return; }
@@ -124,13 +124,13 @@ const TripMap = (function () {
       return new maplibregl.Marker({ element: b }).setLngLat([p.lng, p.lat]).addTo(m);
     });
     (o.hits || []).forEach(p => {
-      const on = !!o.hit && o.hit.lat === p.lat && o.hit.lng === p.lng, b = document.createElement('button'); b.type = 'button'; b.className = 'spot hit' + (on ? ' on' : ''); b.setAttribute('aria-label', '找到的地點，' + p.name); b.title = p.name; b.addEventListener('click', e => { e.stopPropagation(); box._want[1].tapHit(p); });
+      const on = !!o.hit && o.hit.lat === p.lat && o.hit.lng === p.lng, b = document.createElement('button'); b.type = 'button'; got = !!o.got && o.got.has(p.place_id); b.className = 'spot hit' + (got ? ' got' : '') + (on ? ' on' : ''); if (got) b.textContent = '✓'; b.setAttribute('aria-label', (o.got ? '景點，' : '找到的地點，') + p.name + (got ? '，已加入' : '')); b.title = p.name; b.addEventListener('click', e => { e.stopPropagation(); box._want[1].tapHit(p); });
       if (on) { tag(b, p.name); }
       box._more.push(new maplibregl.Marker({ element: b }).setLngLat([p.lng, p.lat]).addTo(m));
     });
     x.homes.forEach(h => { const k = pin('home' + (h.dim ? ' dim' : ''), '', '住宿：' + h.name, h, 'var(--main)'); k.getElement().innerHTML = BED; box._pins.push(k); });
-    const to = target(box, box._fit); if (to) { box._fit = to.key; m.resize(); m.fitBounds(to.box, { padding: to.pad, maxZoom: to.zoom, duration: 0 }); }
-    look(box, (x2, y2) => m.panBy([x2, y2], { duration: 250 }), p => m.project([p.lng, p.lat]));
+    const to = target(box, box._fit); if (to) { box._fit = to.key; box._look = undefined; m.resize(); m.fitBounds(to.box, { padding: to.pad, maxZoom: to.zoom, duration: 0 }); }
+    look(box, (x2, y2) => m.panBy([x2, y2], { duration: to ? 0 : 250 }), p => m.project([p.lng, p.lat]));
     names(box);
   }
   const BED = '<svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M3.5 18.5V6M3.5 15h17v3.5M20.5 15v-2.500a3 3 0 0 0-3-3H10V15M6.800 9.800h.01"/></svg>';
