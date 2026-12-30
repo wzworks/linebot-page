@@ -774,7 +774,7 @@
     const set = v => { v = Math.round(Math.min(75, Math.max(25, v)) * 10) / 10; S.mapW = 100 - v; const tp = app.querySelector('.tp'), bar = app.querySelector('.sizer'); if (tp) tp.style.setProperty('--left', v + '%'); if (bar) bar.setAttribute('aria-valuenow', Math.round(v)); };
     const el = h('div', { class: 'sizer', role: 'separator', title: show ? '左右拖動，調整寬度' : null, tabindex: show ? '0' : '-1', 'data-k': 'split', 'aria-orientation': 'vertical', 'aria-label': '調整行程和地圖的寬度', 'aria-valuemin': '25', 'aria-valuemax': '75', 'aria-valuenow': String(Math.round(now())),
       onpointerdown: e => { if (!show || e.button) return; if (!e.target.closest('.fold')) e.preventDefault(); const from = el.getBoundingClientRect().left; hold(e, 'wide', dx => set((from + dx) / innerWidth * 100), save); },
-      onkeydown: e => { const k = { ArrowLeft: -1, ArrowRight: 1 }[e.key]; if (!k || !show || e.target !== el) return; e.preventDefault(); set(now() + k * 3); save(); } }, ib(show ? 'right' : 'left', show ? '關掉地圖' : '打開地圖', toggle, 'fold', { 'data-k': 'fold' }), show && h('i', { class: 'pull', 'aria-hidden': 'true' }));
+      onkeydown: e => { const k = { ArrowLeft: -1, ArrowRight: 1 }[e.key]; if (!k || !show || e.target !== el) return; e.preventDefault(); set(now() + k * 3); save(); } }, ib(show ? 'right' : 'left', show ? '關掉地圖' : '打開地圖', toggle, 'fold', { 'data-k': 'fold', title: show ? '按一下關掉地圖，左右拖動調整寬度' : '打開地圖' }));
     return el;
   }
   /** 地圖上的搜尋面板：拖上緣移動，拖邊和角調整大小。S.box 是離右邊、離上面、寬、高 */
