@@ -29,31 +29,38 @@ const GMap = (function () {
       await load(); if (bad) return false;
       if (!box._g) {
         const div = document.createElement('div'); div.className = 'gg'; box.append(div);
-        box._g = new google.maps.Map(div, { center: { lat: x.pins[0].s.lat, lng: x.pins[0].s.lng }, zoom: 13, mapTypeControl: false, streetViewControl: false, fullscreenControl: false, rotateControl: false, clickableIcons: true, zoomControlOptions: { position: google.maps.ControlPosition.RIGHT_TOP } });
+        box._g = new google.maps.Map(div, { center: { lat: x.pins[0].s.lat, lng: x.pins[0].s.lng }, zoom: 13, mapTypeControl: false, streetViewControl: false, fullscreenControl: false, rotateControl: false, zoomControl: false, cameraControl: false, gestureHandling: 'greedy', clickableIcons: true });
         // 帳單停用或超過上限時，Google 會在地圖上蓋一個錯誤視窗，看到就改用原本的地圖
         const eye = new MutationObserver(() => { if (div.querySelector('.gm-err-container,.dismissButton')) { eye.disconnect(); broke('帳單或額度'); } }); eye.observe(div, { childList: true, subtree: true }); setTimeout(() => eye.disconnect(), 60000);
+        box._g.addListener('dragstart', () => { box._moved = true; }); div.addEventListener('wheel', () => { box._moved = true; }, { passive: true }); div.addEventListener('dblclick', () => { box._moved = true; }); div.addEventListener('touchmove', () => { box._moved = true; }, { passive: true });
+        box._g.addListener('idle', () => TripMap.label(box, box._gtags || []));
+        new ResizeObserver(() => { clearTimeout(box._gre); if (box.clientWidth && box.clientHeight) box._gre = setTimeout(() => { if (box.classList.contains('g') && box.isConnected) fit(box); }, 150); }).observe(box);
         box._g.addListener('click', e => { if (!e.placeId) return box._want[1].blank(); e.stop(); box._want[1].poi({ id: e.placeId, lat: e.latLng.lat(), lng: e.latLng.lng() }); });
       }
       const m = box._g, now = box._want; x = now[0]; o = now[1]; if (!o.google) return true;
-      m.setOptions({ gestureHandling: o.free ? 'greedy' : 'cooperative', styles: dark ? DARK : [], backgroundColor: dark ? '#1C2B34' : '#E9EFEC' });
-      (box._gl || []).forEach(e => e.setMap(null)); box._gl = [];
+      m.setOptions({ styles: dark ? DARK : [], backgroundColor: dark ? '#1C2B34' : '#E9EFEC' });
+      (box._gl || []).forEach(e => e.setMap(null)); box._gl = []; box._gtags = [];
       x.roads.forEach(r => {
-        const path = r.geometry.coordinates.map(p => ({ lat: p[1], lng: p[0] })), c = r.properties.c, ride = r.properties.ride, arrow = { icon: { path: google.maps.SymbolPath.FORWARD_CLOSED_ARROW, scale: 2.6, fillColor: '#fff', fillOpacity: 1, strokeColor: '#1E3340', strokeWeight: 1 }, offset: '50%', repeat: '110px' };
-        const line = (w, col, icons, op) => box._gl.push(new google.maps.Polyline({ map: m, path: path, strokeColor: col, strokeWeight: w, strokeOpacity: op, icons: icons, clickable: false, zIndex: w === 8 ? 1 : 2 }));
-        line(8, dark ? '#0F1A21' : '#fff', [], .9);
-        if (ride) line(5, c, [{ icon: { path: 'M 0,0 0,0.01', strokeColor: c, strokeOpacity: 1, scale: 5 }, offset: '0', repeat: '10px' }, arrow], 0); else line(5, c, [arrow], 1);
+        const path = r.geometry.coordinates.map(p => ({ lat: p[1], lng: p[0] })), c = r.properties.c, ride = r.properties.ride, dim = r.properties.dim, wd = dim ? 3 : r.properties.big ? 6 : 4, arrow = { icon: { path: google.maps.SymbolPath.FORWARD_CLOSED_ARROW, scale: 2.6, fillColor: '#fff', fillOpacity: 1, strokeColor: '#1E3340', strokeWeight: 1 }, offset: '50%', repeat: '110px' };
+        const line = (w, col, icons, op) => box._gl.push(new google.maps.Polyline({ map: m, path: path, strokeColor: col, strokeWeight: w, strokeOpacity: op, icons: icons, clickable: false, zIndex: dim ? 0 : w > 6 ? 1 : 2 }));
+        if (!dim) line(wd + 4, dark ? '#0F1A21' : '#fff', [], .9);
+        const op = dim ? .4 : 1, tip = dim ? [] : [arrow]; if (ride) line(wd, c, [{ icon: { path: 'M 0,0 0,0.01', strokeColor: c, strokeOpacity: op, scale: wd }, offset: '0', repeat: '10px' }].concat(tip), 0); else line(wd, c, tip, op);
       });
-      const pin = (cls, text, label, at, c, f, z) => { const b = document.createElement('button'); b.type = 'button'; b.className = cls; b.textContent = text; b.setAttribute('aria-label', label); if (c) b.style.background = c; if (f) b.addEventListener('click', e => { e.stopPropagation(); f(); }); box._gl.push(new Pin(b, at, z, m)); return b; };
-      const tag = (b, s) => { const t = document.createElement('span'); t.textContent = s.length > 12 ? s.slice(0, 11) + '…' : s; b.append(t); };
+      let pins = []; const pin = (cls, text, label, at, c, f, z) => { const b = document.createElement('button'); b.type = 'button'; b.className = cls; b.textContent = text; b.setAttribute('aria-label', label); if (c) b.style.background = c; if (f) b.addEventListener('click', e => { e.stopPropagation(); f(); }); box._gl.push(new Pin(b, at, z, m)); pins.push(b); return b; };
+      const tag = TripMap.tag;
       x.more.forEach(p => { const on = p.place_id === o.spot, b = pin('spot' + (on ? ' on' : ''), '', '推薦景點，' + p.name, p, '', () => box._want[1].tapMore(p), on ? 5 : 1); b.title = p.name; if (on) tag(b, p.name); });
-      x.pins.forEach(p => { const on = p.s.stop_id === o.sel, b = pin('pin' + (on ? ' on' : ''), p.no, `第 ${p.day + 1} 天第 ${p.no} 個，${p.s.name}`, p.s, color(p.day), () => box._want[1].tap(p.s, p.day), on ? 6 : 3); if (on) tag(b, p.s.name); });
+      x.pins.forEach(p => { const on = p.s.stop_id === o.sel, b = pin('pin' + (on ? ' on' : p.dim ? ' dim' : ''), p.no, `第 ${p.day + 1} 天第 ${p.no} 個，${p.s.name}`, p.s, color(p.day), () => box._want[1].tap(p.s, p.day), on ? 6 : p.dim ? 2 : 3); if (on || (!p.dim && o.show.length === 1)) tag(b, p.s.name); });
       (o.hits || []).forEach(p => { const on = !!o.hit && o.hit.lat === p.lat && o.hit.lng === p.lng, b = pin('spot hit' + (on ? ' on' : ''), '', '找到的地點' + (p.name ? '，' + p.name : ''), p, '', () => box._want[1].tapHit(p), on ? 8 : 7); if (on && p.name) tag(b, p.name); });
-      x.homes.forEach(h => pin('pin home', '住', '住宿：' + h.name, h, '#1E3340', null, 2));
-      const k = o.show + '|' + x.pins.map(p => p.s.stop_id).sort().join() + '|' + !!o.free;
-      if (o.hitNo) { box._gfit = k; if (box._ghit !== o.hitNo) { box._ghit = o.hitNo; const b = new google.maps.LatLngBounds(); o.hits.forEach(p => b.extend({ lat: p.lat, lng: p.lng })); if (o.hits.length < 2) { m.setCenter({ lat: o.hits[0].lat, lng: o.hits[0].lng }); m.setZoom(16); } else m.fitBounds(b, { top: (o.pad || { top: 40 }).top, bottom: o.pad ? Math.round(box.clientHeight * .42) : 40, left: 40, right: 56 }); } }
-      else if (box._gfit !== k) { box._gfit = k; const [[w, s], [e, n]] = bounds(x); if (w === e && s === n) { m.setCenter({ lat: s, lng: w }); m.setZoom(15); } else m.fitBounds({ west: w, south: s, east: e, north: n }, o.pad || { top: 46, bottom: 46, left: 60, right: 64 }); }
+      x.homes.forEach(h => { pin('pin home' + (h.dim ? ' dim' : ''), '', '住宿：' + h.name, h, 'var(--main)', null, 2).innerHTML = TripMap.BED; });
+      box._gtags = pins; fit(box);
       return true;
     } catch (e) { broke(e && e.message); return false; }
+  }
+  function fit(box) {
+    const m = box._g, to = TripMap.target(box, box._gfit);
+    if (to) { box._gfit = to.key; const [[w, s], [e, n]] = to.box; if (w === e && s === n) { m.setCenter({ lat: s, lng: w }); m.setZoom(to.zoom); } else m.fitBounds({ west: w, south: s, east: e, north: n }, to.pad); }
+    else { const pr = m.getProjection && m.getProjection(), c = m.getCenter && m.getCenter(); if (pr && c) TripMap.look(box, (x, y) => m.panBy(x, y), p => { const k = Math.pow(2, m.getZoom()), a = pr.fromLatLngToPoint(new google.maps.LatLng(p.lat, p.lng)), b = pr.fromLatLngToPoint(c); return { x: (a.x - b.x) * k + box.clientWidth / 2, y: (a.y - b.y) * k + box.clientHeight / 2 }; }); }
+    TripMap.label(box, box._gtags || []);
   }
   /** Google 的景點介紹卡（評分、照片、營業中）。這張卡片的內容程式讀不到，只能顯示 */
   function card(id) {

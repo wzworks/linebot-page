@@ -9,7 +9,7 @@ const Drag = (function () {
   document.addEventListener('keydown', e => { if (now && e.key === 'Escape') end(false); }, true);
   function begin() {
     const s = now, r = s.el.getBoundingClientRect(); s.on = true; s.dx = s.x - r.left; s.dy = s.y - r.top;
-    s.ghost = s.el.cloneNode(true); s.ghost.className = (s.all ? 'colhead' : 'stop') + ' ghost'; s.ghost.style.width = r.width + 'px'; document.body.append(s.ghost);
+    s.ghost = s.el.cloneNode(true); s.ghost.className = (s.all ? 'colhead' : 'stop') + ' ghost'; s.ghost.style.width = r.width + 'px'; s.ghost.style.setProperty('--c', getComputedStyle(s.el).getPropertyValue('--c')); document.body.append(s.ghost);
     s.slot = document.createElement('div'); s.slot.className = 'slot'; s.el.classList.add('drag'); s.cols.classList.add('dragging');
     if (s.touch && navigator.vibrate) navigator.vibrate(12);
     place(); s.raf = requestAnimationFrame(roll);
@@ -28,8 +28,8 @@ const Drag = (function () {
   function roll() { // 拉到邊邊會自己捲動
     const s = now; if (!s || !s.on) return;
     const r = s.cols.getBoundingClientRect(), push = (p, a, z) => p < a + 54 ? -Math.min(14, (a + 54 - p) / 4) : p > z - 54 ? Math.min(14, (p - z + 54) / 4) : 0;
-    const x = push(s.x, Math.max(0, r.left), Math.min(innerWidth, r.right)), board = s.cols.closest('.board'), own = board && getComputedStyle(board).overflowY === 'auto', y = push(s.y, 0, innerHeight);
-    if (x) s.cols.scrollLeft += x; if (y) own ? board.scrollTop += y : scrollBy(0, y);
+    const x = push(s.x, Math.max(0, r.left), Math.min(innerWidth, r.right)), y = push(s.y, r.top, Math.min(innerHeight, r.bottom));
+    if (x) s.cols.scrollLeft += x; if (y && !s.all) s.cols.scrollTop += y;
     if (x || y) place();
     s.raf = requestAnimationFrame(roll);
   }
