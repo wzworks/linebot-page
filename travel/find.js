@@ -262,7 +262,57 @@ var Find = (function () {
     mix.forEach(function (p) { delete p._s; }); return mix;
   }
 
+  /* ---- 景點的歷史和故事：維基百科，台灣再加上觀光署的介紹。點開景點時才查 ---- */
+  var told = {}, ZH = 'https://zh.wikipedia.org/w/api.php?origin=*&format=json&formatversion=2&action=query&variant=zh-tw&';
+  function bare(s) { return String(s || '').replace(/[（(【\[].*?[）)】\]]/g, '').split(/[_／/|]/)[0].replace(/台/g, '臺').replace(/[\s・·]/g, '').toLowerCase(); }
+  /** 條目名稱和景點是不是同一個地方。寧可找不到，也不要拿錯 */
+  function sameName(title, name) {
+    var a = bare(title), b = bare(name); if (a.length < 2 || b.length < 2) return false;
+    return a === b || (a.length > 2 && b.slice(-a.length) === a) || (b.length > 2 && a.slice(-b.length) === b) || (Math.min(a.length, b.length) > 2 && (a.indexOf(b) >= 0 || b.indexOf(a) >= 0) && Math.min(a.length, b.length) / Math.max(a.length, b.length) >= .7);
+  }
+  /** 在句子結尾切斷 */
+  function cut(s, n) { s = s.replace(/[ \t]+/g, ' ').replace(/\s*\n\s*/g, '\n').trim(); if (s.length <= n) return s; var t = s.slice(0, n), k = Math.max(t.lastIndexOf('。'), t.lastIndexOf('！'), t.lastIndexOf('？')); return k > n * .3 ? t.slice(0, k + 1) : t + '…'; }
+  /** 從整篇條目拿出開頭，和講歷史或傳說的那一段 */
+  function tale(text) {
+    text = String(text || '').replace(/[（(][^（()）]*(臺羅|台羅|拼音|漢字|羅馬字|假名|英語|日語|英文|日文|法語|德語|韓語|平文式|さん|[ぁ-ん]{3})[^（()）]*[）)]/g, '');
+    var l = text.split(/\n(?==+ [^\n]+ =+)/), head = cut(l.shift() || '', 220), rest = '';
+    for (var i = 0; i < l.length && !rest; i++) {
+      var m = /^(=+) ([^\n]+?) =+\n?([\s\S]*)$/.exec(l[i]); if (!m || !/歷史|沿革|由來|緣起|起源|傳說|典故|故事|歷程/.test(m[2])) continue;
+      rest = m[3].trim(); for (var j = i + 1; rest.length < 80 && j < l.length; j++) { var x = /^(=+) [^\n]+? =+\n?([\s\S]*)$/.exec(l[j]); if (!x || x[1].length <= m[1].length) break; rest += '\n' + x[2].trim(); }
+      rest = rest.trim();
+    }
+    return (head + (rest ? '\n' + cut(rest, 480) : '')).trim();
+  }
+  async function story(p) {
+    var r = null, bad = null; try { r = await wikiStory(p); } catch (e) { bad = e; }
+    if (r && r.text) return r;
+    if (hasAt(p) && p.lat > 21 && p.lat < 26.5 && p.lng > 118 && p.lng < 122.5) { // 維基百科沒有或太忙，改用觀光署的介紹
+      var t = (await taiwan(p, 2)).places.filter(function (x) { return x.about && (x.place_id === p.place_id || (km(x, p) < 1 && sameName(x.name, p.name))); })[0], a = t ? t.about.replace(/…$/, '') : '';
+      if (a.length > 150 && !/[。！？]$/.test(a)) a = a.lastIndexOf('。') > 50 ? a.slice(0, a.lastIndexOf('。') + 1) : a + '…';
+      if (a) return { text: a, from: '交通部觀光署', url: '', cc: '' };
+    }
+    if (bad) throw bad; return r;
+  }
+  async function wikiStory(p) {
+    var names = [p.name, p.local_name].filter(Boolean), title = '', other = null;
+    (p.sources || []).forEach(function (s) { var m = /^https:\/\/([a-z-]+)\.wikipedia\.org\/wiki\/([^?#]+)/.exec(s.url || ''); if (m && m[1] === 'zh') title = decodeURIComponent(m[2]); else if (m) other = s.url; });
+    if (!title && !other && hasAt(p)) {
+      var q = (await get(ZH + qs({ generator: 'search', gsrsearch: 'nearcoord:3km,' + p.lat + ',' + p.lng + ' ' + bare(p.name), gsrlimit: 6, prop: 'info', inprop: 'varianttitles' }), null, 12000)).query;
+      var hit = (q && q.pages || []).sort(function (a, b) { return a.index - b.index; }).filter(function (x) { return [x.title, (x.varianttitles || {})['zh-tw']].some(function (t) { return t && names.some(function (n) { return sameName(t, n); }); }); })[0];
+      if (hit) title = hit.title;
+    }
+    if (title) {
+      var r = (await get(ZH + qs({ prop: 'extracts|info', inprop: 'varianttitles', explaintext: 1, redirects: 1, titles: title }), null, 12000)).query, g = r && r.pages && r.pages[0], text = g && !g.missing ? tale(g.extract) : '';
+      if (text.length > 20) return { text: text, from: '維基百科「' + ((g.varianttitles || {})['zh-tw'] || g.title) + '」', url: 'https://zh.wikipedia.org/zh-tw/' + encodeURIComponent(g.title), cc: 'CC BY-SA 4.0' };
+    }
+    return other ? { text: '', from: '', url: other, cc: '' } : null;
+  }
+  function hasAt(p) { return typeof p.lat === 'number' && typeof p.lng === 'number'; }
+
   return {
+    sameName: sameName, tale: tale,
+    /** 同一個景點只查一次；連不上的下次再查 */
+    story: function (p) { var k = p.place_id || p.name + p.lat; return told[k] = told[k] || story(p).catch(function (e) { delete told[k]; throw e; }); },
     where: where, alike: alike, taiwan: taiwan, fromOsm: fromOsm, listings: listings, join: join, style: style, shortlist: shortlist, query: query, fromTw: fromTw, abroad: abroad,
     async collect(trip) {
       var c = await where(trip.place), day = today(), go = Plan.modes(trip.settings.transport), notes = [], list, out = { center: { lat: c.lat, lng: c.lng }, timezone: c.timezone, notes: notes };
