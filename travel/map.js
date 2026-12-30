@@ -34,7 +34,7 @@ const TripMap = (function () {
         roads.push({ type: 'Feature', properties: { c: color(n), ride: mode === 'transit' ? 1 : 0 }, geometry: { type: 'LineString', coordinates: line } });
       });
     });
-    return { pins: pins, roads: roads, home: home };
+    return { more: [], pins: pins, roads: roads, home: home };
   }
   function bounds(x) { const l = x.pins.map(p => [p.s.lng, p.s.lat]).concat(x.home ? [[x.home.lng, x.home.lat]] : []); return [[Math.min(...l.map(p => p[0])), Math.min(...l.map(p => p[1]))], [Math.max(...l.map(p => p[0])), Math.max(...l.map(p => p[1]))]]; }
 
@@ -44,6 +44,7 @@ const TripMap = (function () {
     const scale = Math.min((W - 80) / Math.max((x1 - x0) * k, .004), (H - 80) / Math.max(y1 - y0, .004)), X = p => W / 2 + (p[0] - (x0 + x1) / 2) * k * scale, Y = p => H / 2 - (p[1] - (y0 + y1) / 2) * scale;
     const svg = el('svg', { viewBox: `0 0 ${W} ${H}`, role: 'img', 'aria-label': '路線簡圖' });
     x.roads.forEach(r => el('path', { d: 'M' + r.geometry.coordinates.map(p => X(p).toFixed(1) + ' ' + Y(p).toFixed(1)).join('L'), fill: 'none', stroke: r.properties.c, 'stroke-width': 4, 'stroke-dasharray': r.properties.ride ? '2 8' : 'none', 'stroke-linecap': 'round' }, svg));
+    x.more.forEach(p => { const q = [p.lng, p.lat], e = el('circle', { class: 'spot', cx: X(q), cy: Y(q), r: 8, fill: '#8FA3AD', stroke: '#fff', 'stroke-width': 2, style: 'cursor:pointer' }, svg); e.addEventListener('click', () => box._want[1].tapMore(p)); });
     x.pins.slice().sort((a, b) => (a.s.stop_id === sel) - (b.s.stop_id === sel)).forEach(p => { const q = [p.s.lng, p.s.lat], g = el('g', { style: 'cursor:pointer' }, svg); el('circle', { cx: X(q), cy: Y(q), r: p.s.stop_id === sel ? 19 : 14, fill: color(p.day), stroke: '#fff', 'stroke-width': 3 }, g); el('text', { x: X(q), y: Y(q) + 5, 'text-anchor': 'middle', 'font-weight': 800, 'font-size': 14, fill: '#fff' }, g).textContent = p.no; g.addEventListener('click', () => tap(p.s, p.day)); });
     box.querySelectorAll('svg.plain').forEach(e => e.remove()); svg.classList.add('plain'); box.prepend(svg);
   }
@@ -61,7 +62,7 @@ const TripMap = (function () {
 
   /** o：{days, legs, show：[第幾天…], sel, tap, free：可以單指拖動, pad} */
   async function draw(box, o) {
-    const x = shape(o.days, o.legs, o.show);
+    const x = shape(o.days, o.legs, o.show); x.more = o.more || [];
     box.classList.toggle('none', !x.pins.length);
     box._want = [x, o];
     if (!x.pins.length) return;
@@ -107,6 +108,12 @@ const TripMap = (function () {
       const on = p.s.stop_id === o.sel, k = pin(on ? 'on' : '', p.no, `第 ${p.day + 1} 天第 ${p.no} 個，${p.s.name}`, p.s, color(p.day), () => o.tap(p.s, p.day));
       if (on || (o.show.length === 1 && x.pins.length < 8)) { const t = document.createElement('span'); t.textContent = p.s.name.length > 10 ? p.s.name.slice(0, 9) + '…' : p.s.name; k.getElement().append(t); }
       return k;
+    });
+    (box._more || []).forEach(e => e.remove());
+    box._more = x.more.map(p => {
+      const b = document.createElement('button'); b.type = 'button'; b.className = 'spot' + (p.place_id === o.spot ? ' on' : ''); b.setAttribute('aria-label', '推薦景點，' + p.name); b.title = p.name; b.addEventListener('click', e => { e.stopPropagation(); box._want[1].tapMore(p); });
+      if (p.place_id === o.spot) { const t = document.createElement('span'); t.textContent = p.name.slice(0, 12); b.append(t); }
+      return new maplibregl.Marker({ element: b }).setLngLat([p.lng, p.lat]).addTo(m);
     });
     if (x.home) box._pins.push(pin('home', '住', '住宿：' + x.home.name, x.home, '#1E3340'));
     const key = o.show + '|' + x.pins.map(p => p.s.stop_id).sort().join() + '|' + !!o.free;
