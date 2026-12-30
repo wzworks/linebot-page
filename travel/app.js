@@ -389,7 +389,7 @@
       const hop = Plan.isMove(s), on = Plan.hasPos(s);
       return h('div', { class: 'stop' + (hop ? ' hop' : '') + (S.sel === s.stop_id ? ' sel' : ''), 'data-id': s.stop_id, onclick: () => { S.day = n; if (small && S.sel !== s.stop_id && on) { S.sel = s.stop_id; S.gp = S.spot = null; render(); } else edit(n, i); } },
         h('time', {}, s.start), h('em', { class: 'dot' + (on ? '' : ' no') }, hop ? ico(ICO[s.mode] ? s.mode : 'transit') : on ? ++no : Plan.blind(s) ? '?' : ico('food')),
-        h('button', { type: 'button', class: 'name' }, h('b', {}, s.name), hop && h('small', {}, s.reason), Plan.blind(s) && h('small', { class: 'warn' }, '位置待確認'), h('small', { class: 'when' }, ['到 ' + s.end, s.locked && '時間固定', s.hours && s.hours.close && s.hours.close + ' 關門'].filter(Boolean).map((x, k) => [k > 0 && '・', h('span', {}, x)])), s.warn.map(w => h('small', { class: 'warn' }, w))),
+        h('button', { type: 'button', class: 'name' }, h('b', {}, s.name), hop && h('small', {}, s.reason), Plan.blind(s) && h('small', { class: 'warn' }, '位置待確認'), h('small', { class: 'when' }, ['到 ' + s.end, s.locked && '時間固定', s.hours && s.hours.close && s.hours.close + ' 關門'].filter(Boolean).map((x, k) => [k > 0 && '・', h('span', {}, x)])), s.warn.map(w => h('small', { class: 'warn' }, w)), !hop && s.note && h('small', { class: 'memo' }, s.note)),
         hop ? h('span') : photo(s, false, true), ib('grip', `移動${s.name}`, e => e.stopPropagation(), 'grip', { 'data-k': 'g' + s.stop_id, title: '拖拉可以換順序或換天', onkeydown: e => gripKey(e, s, n, i) }));
     };
     return h('div', { class: 'line' }, d.wake && d.first && h('p', { class: 'wake mut sm' }, `早上從 ${d.wake.name} 出發`), d.first && move(d.first, Plan.wake(d), to(d.stops[0]), d, d.depart), d.stops.map((s, i) => [row(s, i), move(s.next, last(i), to(d.stops[i + 1]), d, s.end)]), d.back && move(d.back, last(d.stops.length - 1), d.stay, d, d.stops[d.stops.length - 1].end));
@@ -774,15 +774,15 @@
   }
   function info(s, after) {
     const days = S.trip.days, d = days[S.day], i = d.stops.findIndex(x => x.stop_id === s.stop_id), from = before(d, i), g = i ? d.stops[i - 1].next : d.first;
-    return [h('div', { class: 'bar' }, s.img && photo(s), h('b', { style: 'font-size:18px;flex:1' }, s.name), h('b', {}, s.start), ib('x', '關閉', () => { S.sel = null; again({}); })), g && h('p', { class: 'mut', style: 'font-size:15px' }, `${Plan.MODE[g.mode]}${g.estimated ? '約' : ''} ${g.minutes} 分鐘${g.estimated ? '・估計' : ''}${g.note ? '・' + g.note : ''}`), h('div', { class: 'pair', style: 'margin-top:12px' }, btn('修改', () => { shut(); edit(S.day, i); }, 'b2 min'), h('a', { class: 'btn min', href: gnav(from, s), target: '_blank', rel: 'noopener noreferrer' }, '導航'), gsee(s)), /^fun:/.test(s.place_id || '') && h('p', { class: 'sm', style: 'margin-top:8px' }, h('a', { href: Fun.page(s.place_id.slice(4)), target: '_blank', rel: 'noopener noreferrer', style: 'color:var(--main);font-weight:700' }, '來源：Funliday')),
+    return [h('div', { class: 'bar' }, s.img && photo(s), h('b', { style: 'font-size:18px;flex:1' }, s.name), h('b', {}, s.start), ib('x', '關閉', () => { S.sel = null; again({}); })), g && h('p', { class: 'mut', style: 'font-size:15px' }, `${Plan.MODE[g.mode]}${g.estimated ? '約' : ''} ${g.minutes} 分鐘${g.estimated ? '・估計' : ''}${g.note ? '・' + g.note : ''}`), h('div', { class: 'pair', style: 'margin-top:12px' }, btn('修改', () => { shut(); edit(S.day, i); }, 'b2 min'), h('a', { class: 'btn min', href: gnav(from, s), target: '_blank', rel: 'noopener noreferrer' }, '導航'), gsee(s)), s.note && h('p', { class: 'memo sm', style: 'margin-top:10px' }, s.note), /^fun:/.test(s.place_id || '') && h('p', { class: 'sm', style: 'margin-top:8px' }, h('a', { href: Fun.page(s.place_id.slice(4)), target: '_blank', rel: 'noopener noreferrer', style: 'color:var(--main);font-weight:700' }, '來源：Funliday')),
       days.length > 1 && h('div', { class: 'maptabs to', role: 'group', 'aria-label': '換到哪一天' }, h('span', { class: 'mut sm' }, '換到'), days.map((x, k) => k !== S.day && h('button', { type: 'button', 'aria-label': `換到第 ${k + 1} 天`, onclick: () => { drop(s.stop_id, k, bestAt(x, s)); if (after) after(); } }, h('i', { style: 'background:' + TripMap.color(k) }), md(x.date))))];
   }
 
   /* ---- 修改一站 ---- */
-  let opener = null;
-  function shut() { layer.replaceChildren(); document.body.style.overflow = ''; if (opener && opener.isConnected) opener.focus(); opener = null; }
+  let opener = null, closing = null; // closing：視窗關掉前要做的事，例如存備註
+  function shut() { const f = closing; closing = null; if (f) f(); layer.replaceChildren(); document.body.style.overflow = ''; if (opener && opener.isConnected) opener.focus(); opener = null; }
   function sheet(title, ...kids) {
-    if (!layer.firstChild) opener = document.activeElement; toastEl.className = '';
+    if (!layer.firstChild) opener = document.activeElement; toastEl.className = ''; closing = null;
     const box = h('div', { class: 'sheet', role: 'dialog', 'aria-modal': 'true', 'aria-label': title, tabindex: '-1' }, h('div', { class: 'bar' }, h('h2', {}, title), h('button', { type: 'button', class: 'mut', style: 'min-height:44px;padding:0 4px', onclick: shut }, '關閉')), kids);
     layer.replaceChildren(h('div', { class: 'dim', onclick: e => { if (e.target === e.currentTarget) shut(); } }, box)); document.body.style.overflow = 'hidden'; box.focus();
   }
@@ -800,6 +800,10 @@
   function edit(n, i) {
     const t = S.trip, s = t.days[n].stops[i]; if (Plan.isMove(s)) return hopEdit(n, i); let min = s.minutes, fixed = s.locked, at = s.start, to = n;
     const out = h('output', {}), say = h('div', { class: 'note', hidden: true, role: 'status' }), time = h('input', { class: 'field', id: 'e_time', type: 'time', value: at, 'aria-label': '固定的時間', hidden: !fixed, onchange: e => { at = e.target.value || at; look(); } }), dayBox = h('div', { class: 'chips' });
+    // 備註：停下來就自動存，直接關掉或跳去 Google 地圖也不會不見
+    let wait = 0, noted = false; const grow = () => { memo.style.height = 'auto'; memo.style.height = Math.min(260, memo.scrollHeight + 2) + 'px'; };
+    const note = () => { clearTimeout(wait); const v = memo.value.trim(), x = t.days[n].stops[i]; if (!x || x.stop_id !== s.stop_id || v === (x.note || '')) return; if (v) x.note = v; else delete x.note; noted = true; save(); };
+    const memo = h('textarea', { class: 'field', id: 'e_memo', rows: 2, maxlength: 1000, placeholder: '例如：附近的小吃、歷史故事、要注意的事', oninput: () => { grow(); clearTimeout(wait); wait = setTimeout(note, 1200); }, onchange: note }, s.note || '');
     const apply = x => { x.minutes = min; x.locked = fixed; if (fixed) x.start = at; };
     function look() {
       out.textContent = long(min); dayBox.replaceChildren(...t.days.map((d, k) => chip(`${md(d.date)}（${wd(d.date)}）`, k === to, () => { to = k; look(); })));
@@ -809,12 +813,12 @@
       say.replaceChildren(...[m.length && h('b', {}, `後面 ${m.length} 站會${m[0] > 0 ? '晚' : '早'}${m.every(x => x === m[0]) ? ' ' : '最多 '}${long(Math.max(...m.map(Math.abs)))}`), ...bad.map(x => h('p', {}, x)), d.over > 0 && h('p', {}, `會超過 ${d.until} 結束。`)].filter(Boolean));
     }
     const shift = k => { shut(); change('已換順序', () => { const l = t.days[n].stops; l.splice(i + k, 0, l.splice(i, 1)[0]); }); };
-    sheet(s.name, photo(s, true), s.reason && h('p', { class: 'mut' }, s.reason), credit(s), toGoogle(s, n, i), h('h3', { style: 'margin-top:16px' }, '停留多久'), h('div', { class: 'step' }, h('button', { type: 'button', 'aria-label': '少 15 分鐘', onclick: () => { min = Math.max(15, min - 15); look(); } }, '−'), out, h('button', { type: 'button', 'aria-label': '多 15 分鐘', onclick: () => { min = Math.min(720, min + 15); look(); } }, '＋')), say,
+    sheet(s.name, photo(s, true), s.reason && h('p', { class: 'mut' }, s.reason), credit(s), toGoogle(s, n, i), h('label', { style: 'display:block;margin-top:16px' }, h('h3', {}, '備註'), memo), h('h3', { style: 'margin-top:16px' }, '停留多久'), h('div', { class: 'step' }, h('button', { type: 'button', 'aria-label': '少 15 分鐘', onclick: () => { min = Math.max(15, min - 15); look(); } }, '−'), out, h('button', { type: 'button', 'aria-label': '多 15 分鐘', onclick: () => { min = Math.min(720, min + 15); look(); } }, '＋')), say,
       h('label', { class: 'switch', style: 'margin-top:10px' }, '時間固定，例如已經訂位', h('input', { type: 'checkbox', id: 'e_fix', checked: fixed, onchange: e => { fixed = e.target.checked; time.hidden = !fixed; look(); } })), time,
       t.days.length > 1 && [h('h3', { style: 'margin-top:14px' }, '哪一天'), dayBox],
       h('div', { class: 'pair', style: 'margin-top:18px' }, btn('往前移', () => shift(-1), 'b2', { disabled: !i }), btn('往後移', () => shift(1), 'b2', { disabled: i === t.days[n].stops.length - 1 }), btn('移除', () => { shut(); change(s.name + ' 已移除', () => { t.days[n].stops.splice(i, 1); }); }, 'red')),
       btn('儲存', () => { shut(); if (to !== n) S.day = to; change(to !== n ? `已移到 ${md(t.days[to].date)}` : '已儲存', () => { const l = t.days[n].stops; apply(l[i]); if (to !== n) { const x = l.splice(i, 1)[0]; const k = t.days[to].stops.findIndex(y => y.start > x.start); t.days[to].stops.splice(k < 0 ? t.days[to].stops.length : k, 0, x); } }); }, '', { style: 'width:100%;margin-top:10px' }));
-    look();
+    look(); grow(); closing = () => { note(); if (noted) { render(); toast('備註已存'); } };
   }
   /** 換城市的交通：看班次，再記下自己要搭的 */
   function hopEdit(n, i) {
