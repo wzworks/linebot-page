@@ -171,7 +171,7 @@ function note(text, stay) {
 }
 
 /* ---------- 版本 ---------- */
-const VERSION = 2026122906; // 每次更新都要加大：年月日加兩位流水號
+const VERSION = 2026123001; // 每次更新都要加大：年月日加兩位流水號
 const versionText = '版本 ' + String(VERSION).slice(4, 8) + '-' + Number(String(VERSION).slice(8));
 let touched = false;
 document.addEventListener('pointerdown', () => { touched = true; }, true);
@@ -524,7 +524,7 @@ function label() {
   document.querySelectorAll('#chips button').forEach(b => b.setAttribute('aria-pressed', String(b.textContent === $('task').value.trim())));
 }
 function drawChips(list) {
-  $('chips').replaceChildren(...list.slice(0, 8).map(t => { const b = el('button', '', t); b.type = 'button'; b.onclick = () => { $('task').value = t; label(); }; return b; }));
+  $('chips').replaceChildren(...list.slice(0, 12).map(t => { const b = el('button', '', t); b.type = 'button'; b.onclick = () => { $('task').value = t; label(); }; return b; }));
   label();
 }
 async function startTimer() {
