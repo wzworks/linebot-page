@@ -84,6 +84,12 @@ const Store = (function () {
     /** 重新登入回來後，拿回做到一半的東西。只拿一次，超過一天就不要。 */
     resume() { try { const w = JSON.parse(localStorage.getItem(RESUME)); localStorage.removeItem(RESUME); return w && Date.now() - w.at < 864e5 ? w : null; } catch (e) { return null; } },
     /** 問 Funliday。calls：[{name, args}]，回傳一樣順序的結果 */
+    /** 文字需求 → 要做的事。做不到或看不懂也會說 */
+    async wish(q) {
+      if (!remote()) throw new Error('預覽版看不懂文字，請用上面的選項。');
+      try { return (await call('wish', q)).acts; }
+      catch (e) { if (e.code === 'bad') throw new Error('後端還沒更新，還看不懂文字。請先用上面的「直接幫我排」。'); throw e; }
+    },
     async funliday(calls) {
       if (!remote()) throw new Error('預覽版不能問 Funliday。');
       try { return (await call('funliday', { calls: calls })).results; }

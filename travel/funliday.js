@@ -44,9 +44,22 @@ const Fun = (function () {
       const r = await one('search_places', { query: q.slice(0, 64), latitude: at.lat, longitude: at.lng, limit: 20 });
       return (r.places || []).map(p => ({ fid: p.id, name: p.name, lat: p.location.lat, lng: p.location.lng, raw: p, what: [(p.categories || [])[0], p.city, p.may_be_closed ? '可能已歇業' : ''].filter(Boolean).join('・') })).filter(p => Plan.km(p, at) < 60);
     },
+    /** 名稱 → Funliday 的地點，附營業時間。名稱不像或離太遠就當作沒有。near：要在原本的位置旁邊 */
+    async match(list) {
+      const out = list.map(x => ({ name: x.name, day: x.day, mine: x.mine, place: null })), hit = [], norm = s => String(s || '').normalize('NFKC').toLowerCase().replace(/[\s・･·'’()（）\-]/g, '').replace(/臺/g, '台').replace(/広/g, '廣').replace(/国/g, '國').replace(/駅/g, '站');
+      const like = (a, b) => { a = norm(a); b = norm(b); if (!a || !b) return false; if (a.includes(b) || b.includes(a)) return Math.min(a.length, b.length) > 1; const s = a.length < b.length ? a : b, l = s === a ? b : a; return [...s].filter(c => l.includes(c)).length / s.length >= .75 && s.length > 2; };
+      let left = list.map((x, i) => i), again = false;
+      while (left.length) {
+        const part = left.slice(0, 5), r = await Store.funliday(part.map(i => ({ name: 'search_places', args: { query: String(list[i].name).slice(0, 64), latitude: list[i].at.lat, longitude: list[i].at.lng, limit: 5 } }))); left = left.slice(5);
+        const slow = r.map((x, k) => x.status === 'error' ? part[k] : -1).filter(i => i >= 0);
+        r.forEach((x, k) => { const q = list[part[k]]; if (x.places) hit[part[k]] = x.places.find(p => { const d = Plan.km(p.location, q.at), same = [p.name, p.original_name, p.english_name].some(n => like(n, q.name) || like(n, q.local)); return q.near ? d < 1.5 && same || d < .08 : d < 150 && same; }); });
+        if (slow.length) { const e = r.find(x => x.status === 'error'), wait = Math.max(4, ...r.map(x => x.retry_after_seconds || 0)); if (again || wait > 30) throw bad(e); again = true; left = slow.concat(left); await new Promise(ok => setTimeout(ok, wait * 1000)); }
+      }
+      const info = await details(hit.filter(Boolean).map(p => p.id)); hit.forEach((p, i) => { if (p) out[i].place = place(Object.assign({}, p, info[p.id])); }); return out;
+    },
     /** 一個城市的草稿。ask(候選城市) 讓使用者選同名城市 */
-    async plan(city, start, days, car, ask, step) {
-      const args = { destination: city, start_date: start, day_count: days, transport_mode: car ? 'driving' : 'transit' }; let r = await one('plan_trip', args);
+    async plan(city, start, days, car, ask, step, must) {
+      const args = { destination: city, start_date: start, day_count: days, transport_mode: car ? 'driving' : 'transit' }; if (must && must.length) args.must_visit_place_ids = must.slice(0, 20); let r = await one('plan_trip', args);
       if (r.status === 'choose_destination') r = await one('plan_trip', Object.assign(args, { destination_city_id: await ask(r.candidates) }));
       if (r.status === 'destination_not_found') throw new Error(`Funliday 找不到「${city}」，請改成城市名稱，例如「仙台」。`);
       if (r.status !== 'ok') throw new Error(`Funliday 排不出「${city}」的行程，請改用「找景點」。`);
