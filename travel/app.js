@@ -910,12 +910,41 @@
     const draw = () => box.replaceChildren(...Object.keys(GO).map(k => chip(GO[k], use.includes(k), () => { const l = use.includes(k) ? use.filter(x => x !== k) : k === 'walk' ? use.concat(k) : [k].concat(use.includes('walk') ? ['walk'] : []); if (l.length) { use = l; own = true; draw(); } }))); draw();
     sheet(`${md(d.date)}（${wd(d.date)}）的安排`, h('div', { class: 'two', style: 'margin-top:14px' }, h('label', {}, h('span', {}, '幾點出發'), a), h('label', {}, h('span', {}, '幾點前結束'), z)), h('h3', {}, '這天怎麼移動'), box, err, btn('儲存', () => { if (!a.value || !z.value || a.value >= z.value) { err.textContent = '結束時間要晚於出發時間。'; return; } shut(); change('時間已更新', () => { d.depart = a.value; d.until = z.value; if (own) d.transport = use; }); }, '', { style: 'width:100%;margin-top:18px' }));
   }
-  /** 把地點存到 Google 地圖：Google 沒有開放直接寫進「已儲存」，所以做成檔案，匯入「我的地圖」 */
+  /** 一天的地點，給 Google 地圖的清單用。不含移動、還沒決定的用餐和住宿 */
+  function spotsOf(n) {
+    const seen = new Set(); return S.trip.days[n].stops.filter(s => !Plan.isMove(s) && (s.place_id || Plan.hasPos(s) || !/^(午餐|晚餐)$/.test(s.name)) && !seen.has(s.name) && seen.add(s.name));
+  }
+  /** 一天畫成一張圖：iPhone 的 Google 地圖可以從圖片認出地點。只寫名稱和城市，不放備註和住宿 */
+  function listImage(n, l) {
+    const c = document.createElement('canvas'), W = 1080, font = (w, px) => `${w} ${px}px "PingFang TC","Noto Sans TC","Noto Sans CJK TC","Microsoft JhengHei",sans-serif`, city = placeOf(n), x = c.getContext('2d');
+    const fit = (text, w, px) => { let k = px; do x.font = font(w, k); while (x.measureText(text).width > W - 140 && (k -= 2) > 24); };
+    c.width = W; c.height = 190 + l.length * 150; x.fillStyle = '#fff'; x.fillRect(0, 0, W, c.height); x.fillStyle = '#54647a'; fit(city, 500, 42); x.fillText(city, 70, 100);
+    l.forEach((s, i) => { const y = 190 + i * 150, sub = s.local_name && s.local_name !== s.name ? s.local_name + '，' + city : city; x.fillStyle = '#d3dbe5'; x.fillRect(70, y - 28, W - 140, 2); x.fillStyle = '#142033'; fit(s.name, 700, 52); x.fillText(s.name, 70, y + 38); x.fillStyle = '#54647a'; fit(sub, 400, 34); x.fillText(sub, 70, y + 88); });
+    return c;
+  }
+  /** 存到 Google 地圖的「已儲存」清單。Google 沒有開放整批寫入，所以用圖片讓它自己認，或一個一個按儲存 */
+  function toGoogleList(day) {
+    const t = S.trip, days = t.days.map((d, n) => n).filter(n => spotsOf(n).length), use = day === undefined ? days : [day], li = (...c) => h('li', { style: 'padding:5px 0' }, ...c);
+    if (!days.length) return toast('這趟還沒有地點可以存。');
+    const pics = use.map(n => { const c = listImage(n, spotsOf(n)), name = `${t.title} ${md(t.days[n].date).replace('/', '-')}.png`.replace(/[\\/:*?"<>|]/g, ' '), url = c.toDataURL('image/png'), raw = atob(url.split(',')[1]), b = new Uint8Array(raw.length); for (let i = 0; i < raw.length; i++) b[i] = raw.charCodeAt(i); return { n: n, name: name, url: url, file: new File([b], name, { type: 'image/png' }) }; });
+    const files = pics.map(p => p.file), can = !wide.matches && navigator.canShare && navigator.canShare({ files: files });
+    const put = () => { if (can) return navigator.share({ files: files }).catch(e => { if (e.name !== 'AbortError') toast('沒辦法直接儲存，請長按下面的圖片儲存。'); }); pics.forEach(p => { const a = h('a', { href: p.url, download: p.name }); document.body.append(a); a.click(); a.remove(); }); };
+    const all = use.flatMap(n => spotsOf(n).map(s => [s, n]));
+    sheet('存到 Google 地圖', days.length > 1 && h('div', { class: 'chips', style: 'margin-top:12px', role: 'group', 'aria-label': '要存哪一天' }, chip('全部', day === undefined, () => toGoogleList()), days.map(n => chip(md(t.days[n].date), day === n, () => toGoogleList(n)))),
+      h('h3', { style: 'margin-top:18px' }, 'iPhone：用圖片一次加入'), h('p', { class: 'mut', style: 'margin-top:4px' }, `Google 地圖會從圖片認出這 ${all.length} 個地點。想一天一個清單，就一天一天存。`),
+      btn(`儲存 ${pics.length} 張地點圖片`, put, '', { style: 'width:100%;margin-top:12px' }),
+      h('ol', { style: 'margin:10px 0 0;padding-left:22px' }, wide.matches ? li('把圖片傳到 iPhone，存進照片。用手機打開這個網站再按，會更快。') : li('按上面的按鈕，選「儲存影像」。沒有出現時，長按下面的圖片儲存。'), li('打開 Google 地圖 App，按「你」或「已儲存」，再按「螢幕截圖」，選剛剛的圖片。'), li('看一下認出來的地點，按「儲存」。')),
+      !wide.matches && h('div', { class: 'shots' }, pics.map(p => h('img', { src: p.url, alt: md(t.days[p.n].date) + ' 的地點圖片' }))),
+      h('h3', { style: 'margin-top:22px' }, '沒有「螢幕截圖」時：一個一個存'), h('p', { class: 'mut', style: 'margin-top:4px' }, '按名稱會打開 Google 地圖，再按「儲存」選清單。'),
+      h('div', { class: 'gsave' }, all.map(([s, n]) => { const a = h('a', { href: 'https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent((s.local_name || s.name) + ' ' + placeOf(n)), target: '_blank', rel: 'noopener noreferrer', onclick: () => a.classList.add('done') }, h('span', { class: 'mut' }, md(t.days[n].date)), h('b', {}, s.name), ico('check')); return a; })),
+      btn('改用「我的地圖」，一次匯入', toMyMaps, 'b2', { style: 'width:100%;margin-top:18px' }));
+  }
+  /** 做成檔案，匯入 Google「我的地圖」 */
   function toMyMaps() {
     const t = S.trip, k = Plan.kml(t, i => TripMap.hue(i, false)), li = (...c) => h('li', { style: 'padding:6px 0' }, ...c), out = (text, url) => h('a', { href: url, target: '_blank', rel: 'noopener noreferrer', style: 'color:var(--main);font-weight:700;text-decoration:underline' }, text);
     if (!k.count) return toast('這趟還沒有地點可以存。');
     const save2 = () => { const url = URL.createObjectURL(new Blob([k.text], { type: 'application/vnd.google-earth.kml+xml' })), a = h('a', { href: url, download: (t.title.replace(/[\\/:*?"<>|]/g, ' ').trim() || '旅行') + '.kml' }); document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(url), 60000); };
-    sheet('存到 Google 地圖', h('p', { class: 'mut' }, `有 ${k.count} 個地點，每天一種顏色，名稱前面是日期和順序。`), !wide.matches && h('p', { class: 'note', style: 'margin-top:12px' }, 'Google 只能在電腦上匯入，請用電腦打開這個網站做一次，之後手機就看得到。'),
+    sheet('匯入 Google 我的地圖', h('p', { class: 'mut' }, `有 ${k.count} 個地點，每天一種顏色，名稱前面是日期和順序。`), !wide.matches && h('p', { class: 'note', style: 'margin-top:12px' }, 'Google 只能在電腦上匯入，請用電腦打開這個網站做一次，之後手機就看得到。'),
       k.lost.length > 0 && h('p', { class: 'note', style: 'margin-top:12px' }, `${k.lost.slice(0, 3).join('、')}${k.lost.length > 3 ? `等 ${k.lost.length} 個` : ''}還沒有位置，不會放進去。`),
       btn('下載地點檔案', save2, '', { style: 'width:100%;margin-top:16px' }),
       h('ol', { style: 'margin:14px 0 0;padding-left:22px' }, li('打開', out('Google 我的地圖', 'https://www.google.com/maps/d/'), '，按「建立新地圖」。'), li('在左邊的圖層按「匯入」，選剛剛下載的檔案。'), li('手機打開 Google 地圖 App，在「你」或「已儲存」裡找「地圖」，就看得到這趟旅行。')),
@@ -925,7 +954,7 @@
     const t = S.trip, name = h('input', { class: 'field', id: 'm_name', value: t.title, maxlength: 30, 'aria-label': '旅行名稱' });
     sheet('這趟旅行', h('div', { style: 'margin-top:14px' }, name), btn('儲存名稱', () => { if (name.value.trim()) { t.title = name.value.trim(); save(); } shut(); render(); }, '', { style: 'width:100%;margin-top:10px' }), btn('重新挑景點', () => go('pick', { addTo: null, style: '', kind: '', city: t.cities ? 0 : null }), 'b2', { style: 'width:100%;margin-top:10px' }),
       !wide.matches && btn(t.draft ? '看 Funliday 草稿' : '請 Funliday 排一份草稿', () => { shut(); callDraft(); }, 'b2', { style: 'width:100%;margin-top:10px' }),
-      btn('存到 Google 地圖', toMyMaps, 'b2', { style: 'width:100%;margin-top:10px' }),
+      btn('存到 Google 地圖', () => toGoogleList(), 'b2', { style: 'width:100%;margin-top:10px' }),
       !wide.matches && h('div', { class: 'bar', style: 'margin:14px 0 4px;flex-wrap:wrap' }, h('span', {}, '畫面顏色'), themeBtn(true)),
       btn('刪除這趟旅行', () => sheet('刪除這趟旅行？', h('p', {}, `「${t.title}」的安排會全部刪除，不能復原。`), h('div', { class: 'pair', style: 'margin-top:18px' }, btn('先不要', shut, 'b2'), btn('刪除', async () => { shut(); try { await Store.remove(t.trip_id); S.trips = await Store.list(); go('home'); toast('已刪除'); } catch (e) { toast(e.message); } }, 'red'))), 'red', { style: 'width:100%;margin-top:10px' }));
   }
