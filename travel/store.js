@@ -9,11 +9,27 @@ const Store = (function () {
     return mem;
   }
   function keep() { try { localStorage.setItem(KEY, JSON.stringify(mem)); return true; } catch (e) { return false; } }
+  /* LINE 的登入證明約一小時就過期，但 liff.isLoggedIn() 還是會說有登入，所以要自己看時間。
+     過期就重新登入：先把做到一半的東西放在這台裝置，回來再接著做。 */
+  const RESUME = 'trip_resume', AGAIN = 'trip_relogin';
+  let leave = () => null;
+  const old = () => { const t = liff.getDecodedIDToken(); return !!t && t.exp * 1000 < Date.now() + 30000; };
+  function relogin() {
+    let last = 0; try { last = +sessionStorage.getItem(AGAIN) || 0; } catch (e) { /* 沒有就當第一次 */ }
+    try { const w = leave(); if (w) localStorage.setItem(RESUME, JSON.stringify(Object.assign({ at: Date.now() }, w))); } catch (e) { /* 不能存就只重新登入 */ }
+    if (liff.isInClient()) throw Object.assign(new Error('LINE 登入過期了，請關掉這個畫面，再從 LINE 重新打開。'), { code: 'login' });
+    if (Date.now() - last < 120000) throw Object.assign(new Error('重新登入後還是不能用。請確認登入的是你自己的 LINE 帳號。'), { code: 'account' });
+    try { sessionStorage.setItem(AGAIN, String(Date.now())); } catch (e) { /* 不能記就只重新登入 */ }
+    liff.logout(); liff.login({ redirectUri: location.href.split('#')[0] }); return new Promise(() => {});
+  }
   async function call(page, data) {
+    if (old()) await relogin();
     const ctl = new AbortController(), timer = setTimeout(() => ctl.abort(), page === 'places' ? 180000 : 45000);
     try {
       const r = await fetch(CONFIG.api, { method: 'POST', signal: ctl.signal, body: JSON.stringify(Object.assign({ page: page, token: token }, data)) });
       const out = await r.json();
+      if (out.code === 'login') return await relogin();
+      try { sessionStorage.removeItem(AGAIN); } catch (e) { /* 不影響使用 */ }
       if (out.error) throw Object.assign(new Error(out.error), { code: out.code });
       return out;
     } catch (e) {
@@ -47,8 +63,13 @@ const Store = (function () {
       await new Promise((ok, no) => { const s = document.createElement('script'); s.src = 'https://static.line-scdn.net/liff/edge/2/sdk.js'; s.onload = ok; s.onerror = () => no(new Error('LINE 登入載入失敗，請重新打開。')); document.head.append(s); });
       await liff.init({ liffId: CONFIG.liffId });
       if (!liff.isLoggedIn()) { liff.login({ redirectUri: location.href }); await new Promise(() => {}); }
+      if (old() || !liff.getIDToken()) await relogin();
       token = liff.getIDToken();
     },
+    /** f：要重新登入時，回傳做到一半的東西 */
+    onLeave(f) { leave = f; },
+    /** 重新登入回來後，拿回做到一半的東西。只拿一次，超過一天就不要。 */
+    resume() { try { const w = JSON.parse(localStorage.getItem(RESUME)); localStorage.removeItem(RESUME); return w && Date.now() - w.at < 864e5 ? w : null; } catch (e) { return null; } },
     async list() { return remote() ? (await call('trips', {})).trips : local().trips; },
     async get(id) { return remote() ? (await call('trip', { trip_id: id })).trip : local().trips.find(t => t.trip_id === id); },
     async save(trip) {

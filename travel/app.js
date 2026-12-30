@@ -452,7 +452,13 @@
   if (hot && hot.ready) hot.ready(d => { if (d && d.form) { S.form = d.form; S.view = 'new'; render(); } });
   [wide, matchMedia('(prefers-color-scheme:dark)')].forEach(q => q.addEventListener('change', () => { if (/trip|home/.test(S.view) && !layer.firstChild) render(); }));
   (async () => {
-    try { await Store.start(); S.trips = await Store.list(); if (Store.demo()) Find.towns().then(l => { TripMap.towns = l; }).catch(() => {}); if (!S.form || S.view !== 'new') render(); if (location.hash === '#demo') { S.form = null; form(); await create(h('p')); build(true); } }
+    try {
+      await Store.start(); S.trips = await Store.list();
+      Store.onLeave(() => S.view === 'home' ? null : S.view === 'new' || S.busy ? { form: S.form } : { trip: S.trip, view: S.view, day: S.day, form: S.view === 'pick' ? S.form : null });
+      const w = Store.resume();
+      if (w && w.trip) { S.trip = w.trip; S.form = w.form; go(w.view, { day: w.day || 0, addTo: null, city: w.trip.cities ? 0 : null }); await save(); toast('已重新登入，剛剛的修改還在。'); return; }
+      if (w && w.form) { S.form = w.form; go('new'); toast('已重新登入，請再按一次「找景點」。'); return; }
+      if (Store.demo()) Find.towns().then(l => { TripMap.towns = l; }).catch(() => {}); if (!S.form || S.view !== 'new') render(); if (location.hash === '#demo') { S.form = null; form(); await create(h('p')); build(true); } }
     catch (e) { app.replaceChildren(h('div', { class: 'wrap' }, h('h1', {}, '打不開'), h('p', { class: 'mut', style: 'margin:10px 0 18px' }, e.message || '請重新整理。'), btn('再試一次', () => location.reload()))); }
   })();
 }
