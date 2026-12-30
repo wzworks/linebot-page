@@ -499,7 +499,7 @@
       if (g.fid) { addStop(Object.assign(g.full || Fun.place(g.raw), { name: v })); if (after) after(); return; }
       addStop(asStop(v, at)); if (after) after();
     };
-    return g.node = [g.id ? GMap.card(g.id) : h('div', { class: 'bar', style: 'margin-bottom:8px' }, h('span', { class: 'mut' }, g.what), g.fid && h('a', { class: 'btn b2 min', href: Fun.page(g.fid), target: '_blank', rel: 'noopener noreferrer' }, 'Funliday'), btn('看 Google 地圖', () => google(g), 'b2 min')), facts, name, h('div', { class: 'maptabs to', role: 'group', 'aria-label': '加到哪一天' }, h('span', { class: 'mut sm' }, '加到'), S.trip.days.map((d, k) => h('button', { type: 'button', 'aria-label': `加到第 ${k + 1} 天`, onclick: () => add(k) }, h('i', { style: 'background:' + TripMap.color(k) }), md(d.date)))), btn(S.find ? '回到清單' : '先不要', () => { S.gp = null; if (S.find) S.find.open = true; if (after) after(); else render(); }, 'b2 min', { style: 'width:100%;margin-top:10px' })];
+    return g.node = [h('div', { class: 'gtop' }, g.id ? GMap.card(g.id) : h('div', { class: 'bar', style: 'margin-bottom:8px' }, h('span', { class: 'mut' }, g.what), g.fid && h('a', { class: 'btn b2 min', href: Fun.page(g.fid), target: '_blank', rel: 'noopener noreferrer' }, 'Funliday'), btn('看 Google 地圖', () => google(g), 'b2 min')), facts), h('div', { class: 'gput' }, name, h('div', { class: 'maptabs to', role: 'group', 'aria-label': '加到哪一天' }, h('span', { class: 'mut sm' }, '加到'), S.trip.days.map((d, k) => h('button', { type: 'button', 'aria-label': `加到第 ${k + 1} 天`, onclick: () => add(k) }, h('i', { style: 'background:' + TripMap.color(k) }), md(d.date)))), btn(S.find ? '回到清單' : '先不要', () => { S.gp = null; if (S.find) S.find.open = true; if (after) after(); else render(); }, 'b2 min', { style: 'width:100%;margin-top:8px' }))];
   }
   /** 地圖下方的卡片：Google 的地點、推薦景點、或選到的那一站 */
   const lowCard = (s, after) => S.gp ? gplace(after) : spotNow() ? offer(spotNow(), after) : s ? info(s, after) : S.find && S.find.open ? found() : null;
@@ -511,9 +511,9 @@
   /** 地圖上按了推薦景點：看介紹，選一天加進去 */
   function offer(p, after) {
     const t = S.trip, days = t.days.map((d, i) => [d, i]).filter(([d]) => !t.cities || d.city === p.city);
-    return [h('div', { class: 'bar' }, photo(p), h('div', { style: 'flex:1' }, h('b', { style: 'font-size:20px' }, p.name), h('p', { class: 'mut sm' }, [(p.styles || []).map(k => Plan.STYLES[k]).filter(Boolean).join('、'), long(p.minutes), p.caution].filter(Boolean).join('・')))), p.reason && h('p', { style: 'font-size:15px;margin-top:6px' }, p.reason),
-      h('div', { class: 'maptabs to', role: 'group', 'aria-label': '加到哪一天' }, h('span', { class: 'mut sm' }, '加到'), days.map(([d, k]) => h('button', { type: 'button', 'aria-label': `加到第 ${k + 1} 天`, onclick: () => { S.spot = null; S.addTo = k; addStop(p); if (after) after(); } }, h('i', { style: 'background:' + TripMap.color(k) }), md(d.date)))),
-      h('div', { class: 'pair', style: 'margin-top:10px' }, gsee(p), btn(S.find ? '回到清單' : '先不要', () => { S.spot = null; if (S.find) S.find.open = true; if (after) after(); else render(); }, 'b2 min'))];
+    return [h('div', { class: 'gtop' }, p.img && photo(p, true), h('div', { class: 'bar' }, !p.img && photo(p), h('div', { style: 'flex:1' }, h('b', { style: 'font-size:20px' }, p.name), h('p', { class: 'mut sm' }, [(p.styles || []).map(k => Plan.STYLES[k]).filter(Boolean).join('、'), long(p.minutes), p.caution].filter(Boolean).join('・')))), p.reason && h('p', { style: 'font-size:15px;margin-top:6px' }, p.reason), credit(p)),
+      h('div', { class: 'gput' }, h('div', { class: 'maptabs to', role: 'group', 'aria-label': '加到哪一天' }, h('span', { class: 'mut sm' }, '加到'), days.map(([d, k]) => h('button', { type: 'button', 'aria-label': `加到第 ${k + 1} 天`, onclick: () => { S.spot = null; S.addTo = k; addStop(p); if (after) after(); } }, h('i', { style: 'background:' + TripMap.color(k) }), md(d.date)))),
+      h('div', { class: 'pair', style: 'margin-top:10px' }, gsee(p), btn(S.find ? '回到清單' : '先不要', () => { S.spot = null; if (S.find) S.find.open = true; if (after) after(); else render(); }, 'b2 min')))];
   }
   /** 看 Google 的評分和照片：有接 Google 地圖就直接查，沒有就開嵌入的地圖 */
   const gsee = p => btn(useG() ? '看 Google 評分' : '看 Google 地圖', () => useG() ? look({ q: p.local_name || p.name, name: p.name }, { lat: p.lat, lng: p.lng, r: 500 }, 3) : google(p), 'b2 min');
@@ -749,7 +749,7 @@
   let keptBox = null;
   /** 手機下方的面板：三種高度，可以用手拉。地圖只畫到面板上緣，標誌和版權才不會被蓋住 */
   function sheetOf(el, board, top, flip, card) {
-    const H = () => el.clientHeight, px = n => n === 'peek' ? card ? H() * .3 : Math.min(H() * .5, top.offsetHeight + 24) : n === 'full' ? H() - 12 : Math.round(H() * .56), side = () => el.querySelector('.side'); let timer;
+    const H = () => el.clientHeight, px = n => n === 'peek' ? card ? H() * .3 : Math.min(H() * .5, top.offsetHeight + 24) : n === 'full' ? H() - 12 : Math.round(H() * (board.querySelector('.gtop') ? .74 : .56)), side = () => el.querySelector('.side'); let timer;
     const lay = later => { const p = px(S.sheet), m = Math.min(p, px('half')); board.style.height = p + 'px'; clearTimeout(timer); const f = () => { const s = side(); if (s) s.style.bottom = m + 'px'; }; if (later) timer = setTimeout(f, 260); else f(); };
     const to = n => { const grow = px(n) > board.offsetHeight; S.sheet = n; lay(grow); if (flip) flip.textContent = n === 'peek' ? '看行程' : '看地圖'; const c = el.querySelector('.cats'); if (c && !S.find) { c.hidden = n !== 'peek'; c.lastChild.previousSibling.dispatchEvent(new Event('scroll')); } };
     let on = null;
@@ -782,7 +782,7 @@
     const b = S.box, side = el && el.parentElement; if (!side) return; el.classList.toggle('moved', !!b); const list = el.classList.contains('list');
     if (!b) { ['right', 'top', 'width', 'height', 'maxHeight', 'bottom'].forEach(k => { el.style[k] = ''; }); return; }
     const W = side.clientWidth, H = side.clientHeight; if (!W || !H) return;
-    const w = Math.min(Math.max(b.w, 260), W - 16), y = Math.max(8, Math.min(b.y, H - 228)), hh = Math.min(Math.max(b.h, 220), H - y - 8);
+    const w = Math.min(Math.max(b.w, 260), W - 16), y = Math.max(8, Math.min(b.y, H - (list ? 228 : 448))), hh = Math.min(Math.max(b.h, 220), H - y - 8);
     Object.assign(el.style, { right: Math.max(8, Math.min(b.r, W - w - 8)) + 'px', top: y + 'px', width: w + 'px', bottom: 'auto', height: list ? hh + 'px' : 'auto', maxHeight: (list ? hh : H - y - 8) + 'px' });
   }
   function floater(card, full) {
