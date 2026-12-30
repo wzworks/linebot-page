@@ -22,12 +22,12 @@ const GMap = (function () {
       };
     });
   }
-  /* 圖層：底圖一種，上面可以疊路況、大眾運輸、單車。都算在同一次地圖載入，不另外計費。深色樣式只對一般底圖有效 */
-  const layers = { base: 'roadmap', traffic: false, transit: false, bike: false }; let live = null;
-  try { const l = JSON.parse(localStorage.getItem('trip_glayers') || '{}'); if (['roadmap', 'hybrid', 'terrain'].includes(l.base)) layers.base = l.base; ['traffic', 'transit', 'bike'].forEach(k => { layers[k] = l[k] === true; }); } catch (e) { /* 用一般地圖 */ }
+  /* 圖層：衛星、大眾運輸。都算在同一次地圖載入，不另外計費。深色樣式只對一般底圖有效 */
+  const layers = { sat: false, transit: false }; let live = null;
+  try { const l = JSON.parse(localStorage.getItem('trip_glayers') || '{}'); Object.keys(layers).forEach(k => { layers[k] = l[k] === true; }); } catch (e) { /* 用一般地圖 */ }
   function over() {
-    const m = live; if (!m) return; m._over = m._over || {};
-    [['traffic', 'TrafficLayer'], ['transit', 'TransitLayer'], ['bike', 'BicyclingLayer']].forEach(([k, C]) => { if (layers[k] && !m._over[k]) { m._over[k] = new google.maps[C](); m._over[k].setMap(m); } else if (!layers[k] && m._over[k]) { m._over[k].setMap(null); delete m._over[k]; } });
+    const m = live; if (!m) return; m.setOptions({ mapTypeId: layers.sat ? 'hybrid' : 'roadmap' });
+    if (layers.transit && !m._rail) { m._rail = new google.maps.TransitLayer(); m._rail.setMap(m); } else if (!layers.transit && m._rail) { m._rail.setMap(null); m._rail = null; }
   }
   /** x：TripMap 算好的點和路線。成功回傳 true */
   async function draw(box, x, o, color, dark, bounds) {
@@ -45,7 +45,7 @@ const GMap = (function () {
         box._g.addListener('click', e => { if (!e.placeId) return box._want[1].blank(); e.stop(); box._want[1].poi({ id: e.placeId, lat: e.latLng.lat(), lng: e.latLng.lng() }); });
       }
       const m = box._g, now = box._want; x = now[0]; o = now[1]; if (!o.google) return true;
-      m.setOptions({ mapTypeId: layers.base, styles: dark ? DARK : [], backgroundColor: dark ? '#1C2B34' : '#E9EFEC' });
+      m.setOptions({ styles: dark ? DARK : [], backgroundColor: dark ? '#1C2B34' : '#E9EFEC' });
       live = m; over();
       (box._gl || []).forEach(e => e.setMap(null)); box._gl = []; box._gtags = [];
       x.roads.forEach(r => {

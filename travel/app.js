@@ -42,7 +42,7 @@
   }
 
   /** 線條圖示，Travel APP 團隊畫的 */
-  const ICO = { plain: 'M9 4L3.5 6.5V20L9 17.5l6 2.5 5.5-2.5V4L15 6.5zM9 4v13.5M15 6.5V20', sat: 'M12 3.5a8.5 8.5 0 1 0 0 17 8.5 8.5 0 0 0 0-17zM3.8 10c4 1 5-1.5 8-1s1.5 3.5 4 4 3.5-.5 4.5-1M8 19.5c.5-3 3-3 5.5-2.5', hill: 'M2.5 19L9 7l4.5 8 2.5-4 5.5 8z', traffic: 'M8.5 3h7a1.5 1.5 0 0 1 1.5 1.5v15a1.5 1.5 0 0 1-1.5 1.5h-7A1.5 1.5 0 0 1 7 19.5v-15A1.5 1.5 0 0 1 8.5 3zM12 7.2h.01M12 12h.01M12 16.8h.01', cycle: 'M6 12.5a4 4 0 1 0 0 8 4 4 0 0 0 0-8zM18 12.5a4 4 0 1 0 0 8 4 4 0 0 0 0-8zM6 16.5l3.5-8H15l3 8M9.5 8.5l3.5 8M8 6h3', undo: 'M8 5L4 9l4 4M4 9h10a5.5 5.5 0 0 1 0 11h-4', left: 'M15 5l-7 7 7 7', right: 'M9 5l7 7-7 7', x: 'M6 6l12 12M18 6L6 18', plus: 'M12 5v14M5 12h14', minus: 'M5 12h14', check: 'M5 12.5l4.5 4.5L19 7.5', find: 'M10.5 4a6.5 6.5 0 1 0 0 13 6.5 6.5 0 0 0 0-13zM15.5 15.5L20 20', layers: 'M12 4l8.5 4.5L12 13 3.5 8.5zM4 13l8 4.2 8-4.2', more: 'M5.5 12h.01M12 12h.01M18.5 12h.01', grip: 'M9 6h.01M15 6h.01M9 12h.01M15 12h.01M9 18h.01M15 18h.01', swap: 'M4 9h15l-4-4M20 15H5l4 4', bed: 'M3.5 18.5V6M3.5 15h17v3.5M20.5 15v-2.5a3 3 0 0 0-3-3H10V15M6.8 9.8h.01',
+  const ICO = { sat: 'M12 3.5a8.5 8.5 0 1 0 0 17 8.5 8.5 0 0 0 0-17zM3.8 10c4 1 5-1.5 8-1s1.5 3.5 4 4 3.5-.5 4.5-1M8 19.5c.5-3 3-3 5.5-2.5', undo: 'M8 5L4 9l4 4M4 9h10a5.5 5.5 0 0 1 0 11h-4', left: 'M15 5l-7 7 7 7', right: 'M9 5l7 7-7 7', x: 'M6 6l12 12M18 6L6 18', plus: 'M12 5v14M5 12h14', minus: 'M5 12h14', check: 'M5 12.5l4.5 4.5L19 7.5', find: 'M10.5 4a6.5 6.5 0 1 0 0 13 6.5 6.5 0 0 0 0-13zM15.5 15.5L20 20', layers: 'M12 4l8.5 4.5L12 13 3.5 8.5zM4 13l8 4.2 8-4.2', more: 'M5.5 12h.01M12 12h.01M18.5 12h.01', grip: 'M9 6h.01M15 6h.01M9 12h.01M15 12h.01M9 18h.01M15 18h.01', swap: 'M4 9h15l-4-4M20 15H5l4 4', bed: 'M3.5 18.5V6M3.5 15h17v3.5M20.5 15v-2.5a3 3 0 0 0-3-3H10V15M6.8 9.8h.01',
     walk: 'M13 4.5h.01M9.5 20l2-5.5-2-2.5 1-4 3 .5 1.5 3 2.5 1M11.5 14.5l3 2 .8 3.5M10.5 8L8 9.5 7.5 12', transit: 'M7 4h10a2 2 0 0 1 2 2v8a3 3 0 0 1-3 3H8a3 3 0 0 1-3-3V6a2 2 0 0 1 2-2zM5 11h14M9 14h.01M15 14h.01M8 17l-2 3M16 17l2 3', car: 'M4 16v-3.5l2-5.5h12l2 5.5V16zM4 12.5h16M7 16v2M17 16v2M7.5 14.2h.01M16.5 14.2h.01', shrine: 'M3 6c6 2 12 2 18 0M5 10.5h14M7.5 7.3V20M16.5 7.3V20M12 7.5v3', tower: 'M12 3v4M9.5 20L12 7l2.5 13M8 20h8M10.2 14h3.6', park: 'M12 20v-7M12 14c-4 0-6-2-6-5a6 6 0 0 1 12 0c0 3-2 5-6 5z', food: 'M4 11h16a8 8 0 0 1-16 0zM8 20h8M9 7.5c-1-1.5 1-2 0-3.5M14 7.5c-1-1.5 1-2 0-3.5', castle: 'M4 20v-9h3V8h3V5h4v3h3v3h3v9zM10.5 20v-4h3v4', scooter: 'M6.5 19a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5zM18 19a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5zM9 16.5h6.5l-2.5-9h-2.5M4 12h6l2 4.5' };
   const ico = n => svg(`<svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="${ICO[n]}"${/more|grip/.test(n) ? ' stroke-width="3"' : ''}/></svg>`);
   /** 沒有照片時的小圖示 */
@@ -51,9 +51,9 @@
   /** 小選單。list：[名稱, 是不是選到的（沒有就不打勾）, 做什麼, 第幾天的顏色] */
   let pop = null;
   function popShut(back) { if (!pop) return; const x = pop; pop = null; x.el.remove(); if (back && x.at.isConnected) x.at.focus(); }
-  /** 選單裡的一排小格子。many：可以同時開好幾個，按了不關選單 */
+  /** 選單裡的一排小格子，可以同時開好幾個，按了不關選單 */
   function tiles(g) {
-    return h('div', { class: 'tilegroup', role: 'group', 'aria-label': g.title }, h('p', {}, g.title), h('div', { class: 'tiles' }, g.tiles.map(([name, pic, on, f]) => { const b = h('button', { type: 'button', role: g.many ? 'menuitemcheckbox' : 'menuitemradio', 'aria-checked': String(on), onclick: () => { if (!g.many) { popShut(true); return f(); } b.setAttribute('aria-checked', String(!!f())); } }, h('span', {}, ico(pic)), name); return b; })), g.note && h('p', {}, g.note));
+    return h('div', { class: 'tilegroup', role: 'group', 'aria-label': g.title }, h('p', {}, g.title), h('div', { class: 'tiles' }, g.tiles.map(([name, pic, on, f]) => { const b = h('button', { type: 'button', role: 'menuitemcheckbox', 'aria-checked': String(on), onclick: () => { b.setAttribute('aria-checked', String(!!f())); } }, h('span', {}, ico(pic)), name); return b; })));
   }
   function menu(at, title, list) {
     const same = pop && pop.at === at; popShut(); if (same) return;
@@ -429,10 +429,9 @@
   /** 地圖上面：搜尋欄、圖層、分類 */
   const mapTools = (f, thin) => {
     const mapLook = dark => { S.mapDark = dark; keepSize('trip_maplook', dark ? 'dark' : 'light'); f({}); };
-    /* Google 的圖層：底圖選一種，路況、大眾運輸、單車可以疊好幾個。還在 OpenFreeMap 時，按了就換到 Google */
-    const gLayers = () => { if (!GMap.ok()) return []; const g = useG(), L = GMap.layers, keep = () => keepSize('trip_glayers', JSON.stringify(L)), go2 = () => { if (useG()) f({}); else swapMap(false); };
-      return [{ title: 'Google 底圖', tiles: [['一般', 'plain', 'roadmap'], ['衛星', 'sat', 'hybrid'], ['地形', 'hill', 'terrain']].map(([n, i, k]) => [n, i, g && L.base === k, () => { L.base = k; keep(); go2(); }]) },
-        { title: '疊在上面，可以選好幾個', many: true, note: '路況是現在的，不是旅行那天的。', tiles: [['路況', 'traffic', 'traffic'], ['大眾運輸', 'transit', 'transit'], ['單車', 'cycle', 'bike']].map(([n, i, k]) => [n, i, g && L[k], () => { L[k] = useG() ? !L[k] : true; keep(); if (useG()) GMap.over(); else { popShut(); swapMap(false); } return L[k]; }]) }]; };
+    /* Google 的圖層：衛星和大眾運輸，可以一起開。還在 OpenFreeMap 時，按了就換到 Google */
+    const gLayers = () => { if (!GMap.ok()) return []; const g = useG(), L = GMap.layers;
+      return [{ title: 'Google 圖層，可以一起開', tiles: [['衛星', 'sat', 'sat'], ['大眾運輸', 'transit', 'transit']].map(([n, i, k]) => [n, i, g && L[k], () => { L[k] = useG() ? !L[k] : true; keepSize('trip_glayers', JSON.stringify(L)); if (!useG()) { popShut(); swapMap(false); } else if (k === 'sat' && S.mapDark) { popShut(true); f({}); } else GMap.over(); return L[k]; }]) }]; };
     const swapMap = plain => { if (S.plain === plain) return; S.plain = plain; S.gp = null; keepSize('trip_map', plain ? 'plain' : 'google'); const c = S.find && S.find.c, open = S.find && S.find.open; if (S.find && !S.find.best) S.find = null; f({}); if (c && !S.find) { look(c); if (!open && S.find) { S.find.open = false; f({}); } } };
     const wipe = ib('x', '清除搜尋', () => { clearFind(f); const e = app.querySelector('[data-k=q]'); if (e) e.focus(); }, '', { hidden: !S.q && !S.find });
     const q = h('input', { type: 'search', maxlength: 40, 'aria-label': '在地圖上搜尋', placeholder: '搜尋景點、餐廳、地址', value: S.q, enterkeyhint: 'search', autocomplete: 'off', 'data-k': 'q', oninput: () => { S.q = q.value; wipe.hidden = !S.q && !S.find; }, onfocus: () => { cats.hidden = false; edge(); } });
@@ -540,7 +539,7 @@
   }
   function drawMap(box, tap, pad, cover) {
     mapBox = box; again = tap; const l = hitList(), on = S.gp || spotNow() || S.trip.days.flatMap(d => d.stops).find(s => s.stop_id === S.sel && Plan.hasPos(s)), to = (k, v) => { toastEl.className = ''; S.gp = S.sel = S.spot = null; S[k] = v; };
-    TripMap.draw(box, { trip: S.trip.trip_id, hits: S.find ? l : null, hitNo: S.find && l.length ? S.find.no : 0, hit: S.gp || spotNow(), tapHit: g => { if (S.find && S.find.best) to('spot', g.place_id); else to('gp', g); tap({}); }, blank: blank, google: useG(), dark: S.mapDark && !(useG() && GMap.layers.base !== 'roadmap'), poi: g => { to('gp', g); tap(g); }, more: S.noMore || S.find ? [] : spare(), spot: S.spot, tapMore: p => { to('spot', p.place_id); tap(p); },
+    TripMap.draw(box, { trip: S.trip.trip_id, hits: S.find ? l : null, hitNo: S.find && l.length ? S.find.no : 0, hit: S.gp || spotNow(), tapHit: g => { if (S.find && S.find.best) to('spot', g.place_id); else to('gp', g); tap({}); }, blank: blank, google: useG(), dark: S.mapDark && !(useG() && GMap.layers.sat), poi: g => { to('gp', g); tap(g); }, more: S.noMore || S.find ? [] : spare(), spot: S.spot, tapMore: p => { to('spot', p.place_id); tap(p); },
       days: S.trip.days, legs: S.trip.legs, show: mapShow(), sel: S.sel, pad: pad, cover: cover, focus: on, tap: (s, day) => { to('sel', s.stop_id); S.day = day; tap(s); } });
   }
   /** 讓選到的景點那一欄滑進畫面，只動左右 */
