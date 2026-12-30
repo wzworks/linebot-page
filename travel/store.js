@@ -39,6 +39,19 @@ const Store = (function () {
   }
   /** 沒有 AI 時，用原始簡介的第一句 */
   const first = s => { const t = String(s || '').split(/(?<=[。！？])/)[0]; return t.length > 48 ? t.slice(0, 46) + '…' : t; };
+  /** 簡介常常只有日文：認得的句型換成中文，換不了的就不顯示 */
+  const KANA = /[\u3041-\u3096\u30a1-\u30fa]/;
+  function chinese(s) {
+    s = String(s || '').trim(); if (!KANA.test(s)) return s;
+    const one = s.split(/[。！？]/)[0].replace(/^日本の/, '').replace(/^(.+?)に(?:ある|所在する|位置する|存在する|鎮座する)(.+)$/, '位於$1的$2').replace(/の/g, '的');
+    return KANA.test(one) ? '' : one + '。';
+  }
+  /** 「江戶城（天守台）」這種括號裡是原文的，拿掉 */
+  function tidy(p) {
+    const m = /^(.+?)\s*[（(]([^（()）]+)[)）]$/.exec(p.name || '');
+    if (m && (m[2] === p.local_name || KANA.test(m[2]) || (p.local_name || '').includes(m[2]))) p.name = m[1];
+    if (p.reason) p.reason = chinese(p.reason); return p;
+  }
   /** AI 挑的名單接回原本的資料。位置、來源、開放時間一律用公開資料的。 */
   function merge(list, r) {
     const by = {}, seen = new Set(r.visited || []); list.forEach(p => { by[p.place_id] = p; });
@@ -53,11 +66,11 @@ const Store = (function () {
     });
     if (!out.length) out = list.slice(0, 45).map(p => { p.reason = first(p.about); return p; });
     out = out.concat(r.activities || []);
-    out.forEach(p => { p.visited = seen.has(p.place_id); ['about', 'q', 'en', 'fame', 'guide'].forEach(k => { delete p[k]; }); });
+    out.forEach(p => { tidy(p); p.visited = seen.has(p.place_id); ['about', 'q', 'en', 'fame', 'guide'].forEach(k => { delete p[k]; }); });
     return out;
   }
   return {
-    demo: () => !remote(),
+    demo: () => !remote(), tidy: tidy,
     async start() {
       if (!remote()) return;
       await new Promise((ok, no) => { const s = document.createElement('script'); s.src = 'https://static.line-scdn.net/liff/edge/2/sdk.js'; s.onload = ok; s.onerror = () => no(new Error('LINE 登入載入失敗，請重新打開。')); document.head.append(s); });

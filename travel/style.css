@@ -138,3 +138,6 @@ label>span{display:block;font-size:14px;color:var(--mut);margin:0 0 4px 4px}
 .city{padding:12px;margin-top:10px;border-radius:18px;background:var(--soft)}.city .field{background:var(--card)}.cityrow{display:flex;align-items:center;gap:8px;margin-top:8px}.cityrow button{min-width:44px;min-height:44px;border-radius:12px;background:var(--card);font-size:20px;font-weight:700}.cityrow button.mut{margin-left:auto;padding:0 12px;background:none;font-size:15px;font-weight:600}.cityrow button:disabled{opacity:.4}.cityrow output{min-width:52px;text-align:center;font-weight:700}
 .stop.hop{background:var(--soft);border-radius:14px}
 .cityname{display:block;margin-top:8px;font-size:17px}
+.place{grid-template-columns:88px minmax(0,1fr)}.place>.thumb,.place>svg{width:88px;height:88px}.thumb{object-fit:cover;border-radius:14px;background:var(--soft);display:block}
+.stop .thumb,.stop div>svg{float:right;width:56px;height:56px;border-radius:12px;margin:0 0 4px 8px}.bar>.thumb,.bar>svg{width:60px;height:60px;flex:none;border-radius:12px;margin-right:12px}
+.shot{display:block;width:100%;aspect-ratio:16/10;object-fit:cover;border-radius:18px;margin:12px 0;background:var(--soft)}

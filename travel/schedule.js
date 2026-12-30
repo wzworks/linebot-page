@@ -188,7 +188,7 @@ var Plan = (function () {
 
   function toStop(p, id) {
     var s = { stop_id: id, minutes: p.minutes || 60, locked: false, next: null, warn: [] };
-    ['place_id', 'name', 'local_name', 'lat', 'lng', 'kind', 'styles', 'reason', 'caution', 'hours', 'confidence', 'sources', 'details'].forEach(function (k) { if (p[k] !== undefined) s[k] = p[k]; });
+    ['place_id', 'name', 'local_name', 'lat', 'lng', 'kind', 'styles', 'reason', 'caution', 'hours', 'confidence', 'sources', 'details', 'img'].forEach(function (k) { if (p[k] !== undefined) s[k] = p[k]; });
     return s;
   }
   function meal(name, id) { return { stop_id: id, place_id: null, name: name, kind: 'food', minutes: 60, locked: false, reason: '', hours: null, confidence: 'open', sources: [], next: null, warn: [] }; }

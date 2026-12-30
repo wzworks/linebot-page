@@ -30,7 +30,7 @@ read('AttractionList.json').forEach(x => {
   const name = text(x.AttractionName, 60).replace(/^.{2,3}：/, '');
   if (x.ServiceStatus !== 1) { box(c).closed.push(name); return; }
   if (box(c).places.some(p => p.name === name) || /(遊客中心|旅遊服務中心|休息區|停車場)/.test(name)) return;
-  box(c).places.push(tidy({ id: x.AttractionID.replace('Attraction_', 'tw:'), name, lat: round(x.PositionLat), lng: round(x.PositionLon), town: town(x), text: text(x.Description, 160), open: openTime(x), when: text(x.ServiceTimeInfo, 80), url: web(x.WebsiteURL), tags: (x.Tags || []).map(t => text(t, 12)).filter(Boolean).slice(0, 6), at: String(x.UpdateTime || '').slice(0, 10) }));
+  box(c).places.push(tidy({ img: web(((x.Images || []).find(m => /^https?:/i.test(m.URL || '')) || {}).URL), id: x.AttractionID.replace('Attraction_', 'tw:'), name, lat: round(x.PositionLat), lng: round(x.PositionLon), town: town(x), text: text(x.Description, 160), open: openTime(x), when: text(x.ServiceTimeInfo, 80), url: web(x.WebsiteURL), tags: (x.Tags || []).map(t => text(t, 12)).filter(Boolean).slice(0, 6), at: String(x.UpdateTime || '').slice(0, 10) }));
 });
 read('EventList.json').forEach(x => {
   const c = city(x), a = String(x.StartDateTime || '').slice(0, 10), z = String(x.EndDateTime || '').slice(0, 10);

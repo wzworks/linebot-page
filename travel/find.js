@@ -91,7 +91,7 @@ var Find = (function () {
     if (k !== 'hike' && !p.open && !/每[日天]開放$|全天/.test(p.when || '') && INDOOR.test(p.name)) warn.push(p.when && p.when.length < 40 ? p.when : '開放時間待確認');
     return { place_id: p.id, name: p.name, lat: p.lat, lng: p.lng, kind: k, styles: !(p.fame || KNOWN.test(p.name)) ? [] : p.fame >= 7 || KNOWN.test(p.name) ? ['classic'] : ['niche'], tags: tagsOf(p.name + (p.tags || []).join('') + (p.text || '')), minutes: p.min || (k === 'hike' ? 120 : 60), reason: '', about: p.text || '', hours: p.open ? { open: p.open[0], close: p.open[1] } : null,
       caution: warn.join('・'), sources: src, confidence: k === 'hike' && !(p.level && p.level <= 2) ? 'unsure' : 'confirmed',
-      group: /寺|廟|宮$|教堂|慈惠堂/.test(p.name) ? 'worship' : undefined, details: k === 'hike' ? { level: p.level || null, length: p.len || '', top: p.top || null, days: p.days || 1, season: p.season || '' } : undefined, fame: null, known: Math.max(p.fame || 0, KNOWN.test(p.name) ? 9 : 0) };
+      img: p.img || undefined, group: /寺|廟|宮$|教堂|慈惠堂/.test(p.name) ? 'worship' : undefined, details: k === 'hike' ? { level: p.level || null, length: p.len || '', top: p.top || null, days: p.days || 1, season: p.season || '' } : undefined, fame: null, known: Math.max(p.fame || 0, KNOWN.test(p.name) ? 9 : 0) };
   }
   function tagsOf(s) {
     return [['heritage', /寺|廟|宮|神社|古蹟|歷史|教堂|城|遺址|temple|shrine|castle/i], ['nature', /海|湖|山|瀑布|森林|公園|花|溪|濕地|garden|park/i], ['snack', /市場|夜市|小吃|老街|market/i], ['shop', /市場|老街|商圈|文創|shopping/i], ['cafe', /咖啡|cafe|café/i], ['photo', /日出|夕陽|觀景|瞭望|夜景|展望|view/i]].filter(function (x) { return x[1].test(s); }).map(function (x) { return x[0]; });
@@ -207,6 +207,14 @@ var Find = (function () {
       });
     }
   }
+  /** 還沒有照片的，用維基資料編號問維基共享資源的檔名 */
+  async function photos(l) {
+    if (CONFIG.api === '') return; l = l.filter(function (p) { return p.q && p.img === undefined; });
+    for (var i = 0; i < l.length; i += 50) {
+      var part = l.slice(i, i + 50), r = await get('https://www.wikidata.org/w/api.php?origin=*&format=json&' + qs({ action: 'wbgetentities', ids: part.map(function (p) { return p.q; }).join('|'), props: 'claims' }));
+      part.forEach(function (p) { var c = (((r.entities || {})[p.q] || {}).claims || {}).P18 || [], v = ((c[0] || {}).mainsnak || {}).datavalue; p.img = v ? v.value : ''; });
+    }
+  }
   /** 有名的程度 → 經典、小眾或私房。只用資料判斷，不用猜的。 */
   function style(p) {
     if (p.fame === null) return;
@@ -272,7 +280,9 @@ var Find = (function () {
         if (all) { far = ready.r || (car ? 20 : 13); c = Object.assign({ far: far }, c); list = all.filter(function (p) { return km(p, c) < far; }); out.updated = ready.updated; if (!c.timezone) out.timezone = ready.timezone; } else list = await abroad(c, trip.place, car ? 20 : 12, day, notes);
       }
       if (!list.length) throw new Error('這個地方在公開資料裡找不到景點，請換成附近比較大的城市。');
-      out.places = shortlist(list, trip, c, 110); return out;
+      out.places = shortlist(list, trip, c, 110);
+      if (c.country !== 'TW') await photos(out.places).catch(function () { /* 沒有照片就用圖示 */ });
+      return out;
     },
     /** 自己輸入的地點在哪裡。先看台灣景點表，再問 OpenStreetMap（只在按下按鈕時問一次）。離目的地太遠就當成沒找到。 */
     async spot(name, trip, mid) {
@@ -285,6 +295,18 @@ var Find = (function () {
       await new Promise(function (ok) { setTimeout(ok, 1100); }); // 附近沒有就不限距離再找一次，公用服務一秒只能問一次
       r = await get('https://nominatim.openstreetmap.org/search?' + qs({ format: 'jsonv2', q: name, limit: 1, 'accept-language': 'zh-TW' }), {}, 8000);
       return r[0] ? { lat: +r[0].lat, lng: +r[0].lon, far: Math.round(km({ lat: +r[0].lat, lng: +r[0].lon }, c)), where: r[0].display_name } : null;
+    },
+    /** 舊行程補照片：從整理好的資料用編號找。有補到就回傳 true */
+    async fill(trip) {
+      var need = {}, n = 0, all = trip.days.reduce(function (l, d) { return l.concat(d.stops); }, trip.candidates || []);
+      all.forEach(function (p) { if (p.place_id && p.img === undefined && /^(tw|osm|wv)/.test(p.place_id)) (need[p.place_id] = need[p.place_id] || []).push(p); });
+      if (!Object.keys(need).length) return false;
+      var mids = (trip.cities || [trip]).map(function (x) { return x.center; }).filter(Boolean);
+      for (var i = 0; i < mids.length; i++) {
+        var c = mids[i], home = c.lat > 21.8 && c.lat < 26.5 && c.lng > 118 && c.lng < 122.2, f = home ? null : await famous('', c), l = home ? (await taiwan(c, 65)).places : f ? await get('data/world/' + f.file) : [];
+        l.forEach(function (p) { if (p.img && need[p.place_id]) need[p.place_id].forEach(function (x) { x.img = p.img; n++; }); });
+      }
+      return n > 0;
     },
     /** 地圖上的地名（預覽版用） */
     async towns() { var t = (await get('data/tw/index.json')).towns; return Object.keys(t).filter(function (k) { return k.length > 3; }).map(function (k) { return [k.slice(3), t[k][0], t[k][1]]; }); },
