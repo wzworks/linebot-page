@@ -1,0 +1,919 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<link rel="icon" href="data:,">
+<title>旅行規劃：版面 Demo</title>
+<style>
+/* ========== 樣式規格：顏色只留給「第幾天」，其他操作一律用墨色 ========== */
+:root {
+    --font: system-ui, -apple-system, "PingFang TC", "Microsoft JhengHei", "Noto Sans TC", sans-serif;
+    --t-title: 26px; --t-head: 20px; --t-name: 16px; --t-body: 15px; --t-small: 13px;
+    --s1: 4px; --s2: 8px; --s3: 12px; --s4: 16px; --s5: 24px; --s6: 32px;
+    --r-s: 8px; --r-m: 12px; --r-l: 18px;
+    --tap: 40px;                       /* 按鈕高度：電腦 40，手機 44 */
+    --safe-b: env(safe-area-inset-bottom, 0px);
+}
+[data-theme="light"] {
+    color-scheme: light;
+    --bg: #e9edf2; --panel: #ffffff; --raised: #f1f4f8; --line: #d3dbe5; --text: #142033; --muted: #54647a; --ink: #17263c; --on-ink: #ffffff; --focus: #1f66d6;
+    --d0: #1f66d6; --d1: #b8500a; --d2: #187645; --d3: #b02f78; --d4: #6d42c7; --d5: #0d6b85; --on-day: #ffffff;
+    --shadow: 0 1px 2px rgb(20 32 51 / .12), 0 6px 20px rgb(20 32 51 / .14);
+    --land: #e9ece6; --water: #b9d4e4; --park: #cbe0c3; --road: #ffffff; --rail: #9aa7b5; --place: #5a6878;
+}
+[data-theme="dark"] {
+    color-scheme: dark;
+    --bg: #0b121c; --panel: #121b28; --raised: #1c2838; --line: #2e3d52; --text: #e9eef5; --muted: #a3b3c6; --ink: #e9eef5; --on-ink: #121b28; --focus: #8fbeff;
+    --d0: #6fabff; --d1: #ffa058; --d2: #5bd093; --d3: #f58fc3; --d4: #b9a1ff; --d5: #62cbdf; --on-day: #0d1520;
+    --shadow: 0 1px 2px rgb(0 0 0 / .4), 0 8px 24px rgb(0 0 0 / .45);
+    --land: #1a2533; --water: #0d1f31; --park: #1b332c; --road: #2e3d50; --rail: #57687d; --place: #93a4b8;
+}
+* { box-sizing: border-box; margin: 0; }
+[hidden] { display: none !important; }
+html, body { height: 100%; }
+body { background: var(--bg); color: var(--text); font: var(--t-body)/1.45 var(--font); -webkit-text-size-adjust: 100%; }
+button, input, select { font: inherit; color: inherit; }
+button { border: 0; background: none; cursor: pointer; padding: 0; text-align: inherit; }
+button:disabled { opacity: .4; cursor: default; }
+:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
+h1, h2, h3 { font-weight: 700; line-height: 1.25; }
+ul, ol { list-style: none; padding: 0; }
+svg.i { width: 20px; height: 20px; flex: none; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.num { font-variant-numeric: tabular-nums; }
+.muted { color: var(--muted); }
+.small { font-size: var(--t-small); }
+.cut { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+/* ---------- 按鈕：四種 ---------- */
+.btn { display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-height: var(--tap); padding: 0 14px; border-radius: var(--r-m); white-space: nowrap; font-weight: 600; }
+.btn.main { background: var(--ink); color: var(--on-ink); }
+.btn.soft { background: var(--raised); }
+.btn.line { border: 1px solid var(--line); }
+.btn.icon { width: var(--tap); padding: 0; flex: none; }
+.btn.float { background: var(--panel); box-shadow: var(--shadow); }
+@media (hover: hover) { .btn:not(:disabled):hover, .chip:hover, .item:hover { filter: brightness(var(--hover, .95)); } [data-theme="dark"] { --hover: 1.18; } }
+.seg { display: inline-flex; padding: 3px; gap: 2px; border-radius: var(--r-m); background: var(--raised); }
+.seg button { flex: 1; min-height: calc(var(--tap) - 6px); padding: 0 12px; border-radius: 9px; white-space: nowrap; text-align: center; color: var(--muted); }
+.seg button[aria-pressed="true"] { background: var(--panel); color: var(--text); font-weight: 600; box-shadow: 0 1px 3px rgb(0 0 0 / .2); }
+
+/* ---------- Demo 專用的上方長條，正式網頁不需要 ---------- */
+#demo { height: 40px; display: flex; align-items: center; gap: var(--s2); padding: 0 var(--s3); background: #26303d; color: #fff; font-size: 13px; white-space: nowrap; }
+#demo button { min-height: 32px; padding: 0 10px; border-radius: 8px; }
+#demo button[aria-pressed="true"] { background: #fff; color: #17263c; font-weight: 600; }
+#demo select { height: 32px; min-width: 0; border-radius: 8px; border: 1px solid #6b7888; background: #26303d; color: #fff; padding: 0 4px; margin-left: auto; }
+#demo :focus-visible { outline-color: #fff; outline-offset: -3px; }
+
+/* ---------- 電腦：左欄、分隔線、地圖 ---------- */
+#app { --left: 40%; height: calc(100dvh - 40px); display: grid; grid-template-columns: minmax(380px, var(--left)) 14px minmax(0, 1fr); position: relative; overflow: hidden; }
+.bare #demo { display: none; } .bare #app { height: 100dvh; }
+#panel { display: flex; flex-direction: column; min-width: 0; min-height: 0; background: var(--panel); }
+#grab, .phone-only.phone-only { display: none; }
+#split { position: relative; background: var(--panel); border-right: 1px solid var(--line); cursor: col-resize; touch-action: none; z-index: 3; }
+#split::before { content: ""; position: absolute; left: 6px; top: 0; bottom: 0; width: 2px; background: transparent; }
+#split:hover::before { background: var(--line); }
+#fold { position: absolute; left: 50%; top: 50%; translate: -50% -50%; width: 26px; height: 56px; border-radius: 13px; display: grid; place-items: center; background: var(--panel); border: 1px solid var(--line); box-shadow: var(--shadow); cursor: pointer; }
+#fold svg { width: 16px; height: 16px; }
+.folded#app { grid-template-columns: minmax(0, 1fr) 14px 0; }
+.folded #map { visibility: hidden; }
+.folded #split { cursor: default; }
+.folded #fold { left: auto; right: 2px; translate: 0 -50%; }
+.folded #fold svg { rotate: 180deg; }
+
+.head { padding: var(--s4) var(--s4) var(--s3) var(--s5); }
+.head .row { display: flex; align-items: center; gap: var(--s2); }
+.head .words { flex: 1; min-width: 0; }
+.head h1 { font-size: var(--t-title); }
+.back { display: inline-flex; align-items: center; gap: 2px; min-height: 32px; margin-left: -6px; padding-right: 8px; color: var(--muted); border-radius: 8px; }
+.body { flex: 1; min-height: 0; overflow: auto; overscroll-behavior: contain; }
+.pad { padding: var(--s2) var(--s5) calc(var(--s5) + var(--safe-b)); }
+
+/* ---------- 每日直欄 ---------- */
+.days { display: flex; gap: var(--s5); align-items: flex-start; padding: 0 var(--s5) calc(var(--s5) + var(--safe-b)); }
+.day { flex: 1 0 306px; max-width: 420px; min-width: 0; }
+.day > header { position: sticky; top: 0; z-index: 2; background: var(--panel); padding-bottom: var(--s2); }
+.date { display: flex; align-items: center; gap: var(--s2); border-bottom: 3px solid var(--c); }
+.date h2 { font-size: var(--t-head); white-space: nowrap; }
+.date .btn { min-height: 40px; padding: 0 8px; font-weight: 400; color: var(--muted); font-size: var(--t-small); }
+.date .btn:first-of-type { margin-left: auto; }
+.date .btn.icon { width: 36px; }
+.grip { touch-action: none; cursor: grab; color: var(--muted); }
+.stay { display: flex; align-items: center; gap: var(--s2); width: 100%; min-height: var(--tap); margin: var(--s2) 0; padding: 0 var(--s3); border-radius: var(--r-m); background: var(--raised); }
+.stay.none { background: none; border: 1.5px dashed var(--muted); color: var(--muted); }
+.stay .cut { flex: 1; }
+.stop { display: grid; grid-template-columns: 44px 26px minmax(0, 1fr) 48px 32px; align-items: center; gap: 0 var(--s2); min-height: 64px; border-radius: var(--r-m); position: relative; }
+.stop.on { background: var(--raised); }
+.stop time { font-weight: 600; text-align: right; }
+.dot { width: 26px; height: 26px; border-radius: 50%; display: grid; place-items: center; background: var(--c); color: var(--on-day); font-size: 13px; font-weight: 700; position: relative; z-index: 1; }
+.stop .name { display: block; width: 100%; min-height: 48px; border-radius: var(--r-s); }
+.stop .name b { display: block; font-size: var(--t-name); font-weight: 600; }
+.stop .grip { height: 48px; display: grid; place-items: center; border-radius: var(--r-s); }
+.thumb { width: 48px; height: 48px; border-radius: var(--r-s); display: grid; place-items: center; color: var(--tc); background: color-mix(in srgb, var(--tc) 20%, var(--panel)); }
+.thumb svg { width: 26px; height: 26px; }
+.leg { display: grid; grid-template-columns: 44px 26px minmax(0, 1fr); gap: 0 var(--s2); }
+.leg i { justify-self: center; width: 2px; background: var(--c); opacity: .55; margin: -18px 0; }
+.leg button { display: inline-flex; align-items: center; gap: 6px; justify-self: start; min-height: 36px; padding: 0 10px 0 8px; margin-left: -8px; border-radius: 10px; color: var(--muted); font-size: var(--t-small); }
+.leg button svg:first-child { width: 17px; height: 17px; } .leg button svg:last-child { width: 14px; height: 14px; }
+@media (hover: hover) { .leg button:hover { background: var(--raised); color: var(--text); } }
+.empty { padding: var(--s5) var(--s3); border: 1.5px dashed var(--line); border-radius: var(--r-m); color: var(--muted); text-align: center; }
+.drop { height: 4px; border-radius: 2px; background: var(--c); margin: 2px 0; }
+.lift { opacity: .35; }
+.ghost { position: fixed; z-index: 50; pointer-events: none; padding: 10px 14px; border-radius: var(--r-m); background: var(--ink); color: var(--on-ink); font-weight: 600; box-shadow: var(--shadow); translate: 12px -50%; }
+.day.over > header .date { background: var(--raised); }
+
+/* ---------- 地圖 ---------- */
+#map { position: relative; min-width: 0; overflow: hidden; background: var(--land); touch-action: none; isolation: isolate; }
+#map.google { --land: #e6e9ef; --park: #c5e3cd; } [data-theme="dark"] #map.google { --land: #202733; --park: #1d3a35; }
+#map > svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+#stage { position: absolute; inset: 0; cursor: grab; }
+#base path, #base circle { vector-effect: non-scaling-stroke; }
+.water { fill: var(--water); } .river { fill: none; stroke: var(--water); stroke-width: 7; } .park { fill: var(--park); }
+.road { fill: none; stroke: var(--road); stroke-width: 1.6; } .road.big { stroke-width: 4; } .rail { fill: none; stroke: var(--rail); stroke-width: 1.6; stroke-dasharray: 7 4; }
+#pins { position: absolute; inset: 0; pointer-events: none; }
+.area { position: absolute; left: 0; top: 0; color: var(--place); font-size: 13px; white-space: nowrap; letter-spacing: .08em; }
+.pin { position: absolute; left: 0; top: 0; pointer-events: auto; display: flex; align-items: center; white-space: nowrap; font-size: 13px; }
+.pin span { width: 28px; height: 28px; border-radius: 50%; display: grid; place-items: center; background: var(--c); color: var(--on-day); font-weight: 700; border: 2px solid var(--panel); box-shadow: 0 1px 4px rgb(0 0 0 / .35); }
+.pin b { position: absolute; left: 32px; padding: 1px 6px; border-radius: 6px; background: var(--panel); font-weight: 600; }
+.pin:not(.dim) { z-index: 1; } .pin.dim { opacity: .34; } .pin.dim span { scale: .72; } .pin.dim b, .pin.quiet b { display: none; }
+.pin.found span { width: 22px; height: 22px; margin: 3px; background: var(--panel); color: var(--text); border-color: var(--ink); }
+.pin.found svg { width: 12px; height: 12px; }
+.pin.left b { left: auto; right: 32px; } .pin.tuck b { display: none; }
+.pin.on { z-index: 5; } .pin.on b { display: block; } .pin.found.on span { background: var(--ink); color: var(--on-ink); }
+.pin.bed span { border-radius: 9px; background: var(--ink); color: var(--on-ink); } .pin.bed svg { width: 16px; height: 16px; }
+#tools { position: absolute; z-index: 6; inset: var(--s3) var(--s3) auto; display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--s2); }
+.find { display: flex; gap: var(--s2); }
+.find form { flex: 1; min-width: 0; display: flex; align-items: center; gap: var(--s2); height: 48px; padding: 0 4px 0 14px; border-radius: var(--r-m); background: var(--panel); box-shadow: var(--shadow); }
+.find form:focus-within { outline: 3px solid var(--focus); outline-offset: 1px; }
+.find input { flex: 1; min-width: 0; height: 100%; border: 0; background: none; font-size: 16px; outline: 0; }
+.find input::placeholder { color: var(--muted); opacity: 1; } .find input::-webkit-search-cancel-button { display: none; }
+.find > .btn { width: 48px; height: 48px; }
+.cats { position: relative; }
+.cats > div { display: flex; gap: var(--s2); overflow-x: auto; scrollbar-width: none; padding: 2px 2px 8px; margin: -2px -2px -8px; cursor: grab; }
+.cats > div::-webkit-scrollbar { display: none; }
+.cats .dragging { cursor: grabbing; user-select: none; }
+.chip { display: inline-flex; align-items: center; flex: none; min-height: var(--tap); padding: 0 14px; border-radius: 99px; background: var(--panel); box-shadow: 0 1px 4px rgb(0 0 0 / .2); white-space: nowrap; user-select: none; -webkit-user-drag: none; }
+.chip[aria-pressed="true"] { background: var(--ink); color: var(--on-ink); font-weight: 600; }
+.cats > .btn { position: absolute; top: 0; z-index: 1; border-radius: 99px; }
+.cats > .btn.l { left: 0; } .cats > .btn.r { right: 0; }
+.cats.l > div { mask-image: linear-gradient(90deg, transparent 40px, #000 72px); }
+.cats.r > div { mask-image: linear-gradient(270deg, transparent 40px, #000 72px); }
+.cats.l.r > div { mask-image: linear-gradient(90deg, transparent 40px, #000 72px, #000 calc(100% - 72px), transparent calc(100% - 40px)); }
+#corner { position: absolute; z-index: 5; left: var(--s3); bottom: 42px; display: grid; justify-items: start; gap: var(--s2); max-width: calc(100% - 24px); }
+.with-results #corner { max-width: calc(100% - 364px); }
+.zoom { display: grid; border-radius: var(--r-m); background: var(--panel); box-shadow: var(--shadow); } .zoom .btn + .btn { border-top: 1px solid var(--line); border-radius: 0 0 var(--r-m) var(--r-m); }
+.pick { display: flex; max-width: 100%; overflow-x: auto; scrollbar-width: none; gap: 2px; padding: 4px; border-radius: var(--r-m); background: var(--panel); box-shadow: var(--shadow); }
+.pick button { flex: none; display: flex; align-items: center; gap: 6px; min-height: calc(var(--tap) - 4px); padding: 0 11px; border-radius: 9px; white-space: nowrap; }
+.pick button::before { content: ""; width: 10px; height: 10px; border-radius: 50%; background: var(--c); } .pick button:first-child::before { display: none; }
+.pick button[aria-pressed="true"] { background: var(--c, var(--ink)); color: var(--on-day); font-weight: 700; } .pick button:first-child[aria-pressed="true"] { color: var(--on-ink); }
+.pick button[aria-pressed="true"]::before { background: currentColor; }
+.credit { position: absolute; z-index: 4; bottom: 8px; font-size: 11px; color: var(--place); pointer-events: none; }
+.credit.logo { left: var(--s3); padding: 2px 8px; border: 1px dashed var(--place); border-radius: 4px; } .credit.copy { right: var(--s3); }
+#results { position: absolute; z-index: 5; right: var(--s3); top: 124px; bottom: 36px; width: 328px; display: flex; flex-direction: column; border-radius: var(--r-l); background: var(--panel); box-shadow: var(--shadow); overflow: hidden; }
+.with-results.tight #results { bottom: 94px; } .with-results.tight #corner { max-width: calc(100% - 24px); } .with-results.tight .zoom { display: none; }
+#reopen { position: absolute; z-index: 5; right: var(--s3); top: 124px; }
+
+/* ---------- 搜尋結果、交通、住宿共用的清單 ---------- */
+.rhead { padding: var(--s2) var(--s2) var(--s3) var(--s4); display: grid; gap: var(--s2); border-bottom: 1px solid var(--line); }
+.rhead .row { display: flex; align-items: center; gap: var(--s2); } .rhead h2 { flex: 1; min-width: 0; font-size: 17px; } .rhead .seg { flex: 1; margin-right: var(--s2); }
+.rhead .row + .row > .btn { padding: 0 12px; }
+.item { display: flex; align-items: center; gap: var(--s3); padding: var(--s2) var(--s3) var(--s2) var(--s4); background: var(--panel); }
+.item + .item { border-top: 1px solid var(--line); } .item.on { background: var(--raised); }
+.item > button:first-of-type { flex: 1; min-width: 0; min-height: 48px; border-radius: var(--r-s); } .item b { display: block; }
+.ways { display: grid; gap: var(--s2); }
+.way { display: grid; grid-template-columns: 28px minmax(0, 1fr) auto; align-items: center; gap: 2px var(--s3); width: 100%; min-height: 64px; padding: var(--s3) var(--s4); border: 1px solid var(--line); border-radius: var(--r-m); }
+.way[aria-checked="true"] { border: 2px solid var(--ink); padding: 11px 15px; background: var(--raised); }
+.way .big { font-size: var(--t-head); font-weight: 700; } .way .steps { grid-column: 2 / -1; color: var(--muted); font-size: var(--t-small); }
+.ends { display: grid; grid-template-columns: 26px 1fr; gap: 0 var(--s3); align-items: center; margin-bottom: var(--s4); }
+.ends i { width: 2px; height: 20px; background: var(--c); justify-self: center; grid-column: 1; }
+.ends b { font-size: var(--t-name); }
+.hotel { padding: var(--s4); border: 1px solid var(--line); border-radius: var(--r-m); display: grid; gap: var(--s3); }
+.hotel.on { border: 2px solid var(--ink); padding: 15px; } .hotel .row { display: flex; align-items: center; gap: var(--s3); } .hotel .row > :nth-child(2) { flex: 1; min-width: 0; }
+.near { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: var(--s2); font-size: var(--t-small); text-align: center; }
+.near div { padding: 6px var(--s2); border-radius: var(--r-s); background: var(--raised); min-width: 0; } .near b { display: block; font-size: var(--t-body); }
+.acts { position: sticky; bottom: 0; display: grid; padding: var(--s3) 0 calc(var(--s3) + var(--safe-b)); background: var(--panel); }
+.field { display: grid; gap: var(--s2); margin-bottom: var(--s5); border: 0; padding: 0; min-width: 0; } .field > :is(label, legend) { font-weight: 600; margin-bottom: 2px; }
+.field legend { margin-bottom: 10px; }
+.text { width: 100%; height: 48px; padding: 0 14px; font-size: 16px; border: 1px solid var(--muted); border-radius: var(--r-m); background: var(--panel); }
+.field .seg { display: flex; } .two { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: var(--s4); align-items: end; }
+.step { display: flex; align-items: center; height: 48px; border: 1px solid var(--muted); border-radius: var(--r-m); } .step output { min-width: 48px; text-align: center; font-weight: 600; } .step .btn { height: 46px; }
+.trip { display: flex; align-items: center; gap: var(--s4); width: 100%; padding: var(--s4); border: 1px solid var(--line); border-radius: var(--r-l); } .trip b { font-size: 18px; } .trip > span:nth-child(2) { flex: 1; min-width: 0; }
+
+/* ---------- 選單、提示 ---------- */
+#menu { position: fixed; z-index: 60; min-width: 200px; max-width: calc(100vw - 16px); max-height: calc(100dvh - 16px); overflow: auto; padding: 6px; border-radius: var(--r-m); background: var(--panel); border: 1px solid var(--line); box-shadow: var(--shadow); }
+#menu > button { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 44px; padding: 0 12px; border-radius: 9px; } #menu > button:is(:hover, :focus-visible) { background: var(--raised); outline-offset: -3px; }
+#menu > button .i:last-child { margin-left: auto; } #menu p { padding: 8px 12px 6px; color: var(--muted); font-size: var(--t-small); } #menu .seg { display: flex; margin: 0 6px 6px; }
+#menu .c { width: 10px; height: 10px; border-radius: 50%; background: var(--c); }
+#toast { position: fixed; z-index: 55; left: 50%; bottom: calc(28px + var(--safe-b)); translate: -50%; display: flex; align-items: center; gap: var(--s2); max-width: calc(100vw - 24px); padding: 4px 6px 4px 16px; min-height: 48px; border-radius: var(--r-m); background: var(--ink); color: var(--on-ink); box-shadow: var(--shadow); }
+#toast button { min-height: 40px; padding: 0 12px; font-weight: 700; white-space: nowrap; text-decoration: underline; text-underline-offset: 3px; }
+
+/* ---------- 手機：地圖在後，行程是可以拉的下方面板 ---------- */
+@media (max-width: 760px) {
+    :root { --tap: 44px; --t-title: 20px; --t-head: 18px; }
+    .desk-only { display: none !important; } .phone-only.phone-only { display: flex; }
+    #app, .folded#app { display: block; } .folded #map { visibility: visible; }
+    #split { display: none; }
+    #map { position: absolute; inset: 0; }
+    #panel { position: absolute; z-index: 10; inset: auto 0 0; height: var(--sheet, 55%); border-radius: var(--r-l) var(--r-l) 0 0; box-shadow: 0 -2px 20px rgb(0 0 0 / .25); overflow: hidden; transition: height .25s ease-out; }
+    #panel.moving { transition: none; }
+    [data-sheet="page"] #panel { height: 100%; border-radius: 0; } [data-sheet="page"] #grab { display: none; }
+    #grab { display: grid; place-items: center; flex: none; width: 100%; height: 24px; touch-action: none; cursor: grab; } #grab::before { content: ""; width: 40px; height: 5px; border-radius: 3px; background: var(--muted); }
+    #grab:focus-visible { outline-offset: -4px; }
+    .head { padding: 0 var(--s2) var(--s2); touch-action: none; } [data-sheet="page"] .head { padding: var(--s3) var(--s2) var(--s2); } .head .words { padding-left: 2px; }
+    .back { width: 40px; min-height: 44px; margin: 0; padding: 0; justify-content: center; flex: none; color: var(--text); }
+    .dayrow { align-items: center; gap: var(--s2); padding: 0 var(--s3) var(--s3); } .dayrow .pick { flex: 1; min-width: 0; box-shadow: none; background: var(--raised); padding: 2px; } .dayrow .pick button { padding: 0 10px; }
+    .days { gap: var(--s4); padding-inline: var(--s4); } .day { flex: 0 0 calc(100vw - 48px); max-width: none; scroll-snap-align: center; } .body.snap { scroll-snap-type: x proximity; }
+    .stop { grid-template-columns: 44px 26px minmax(0, 1fr) 48px 44px; } .stop .grip { height: 56px; } .leg button { min-height: 44px; } .date .btn { min-height: 44px; } .date .btn.icon { width: 44px; }
+    .pad { padding-inline: var(--s4); }
+    .cats > .btn { display: none; } .cats.l > div, .cats.r > div, .cats.l.r > div { mask-image: none; }
+    .cats > div { margin-inline: -12px; padding-inline: 12px; }
+    #corner { display: none; }
+    .credit { bottom: calc(var(--sheet-px, 0px) + 6px); }
+    #toast { bottom: calc(16px + var(--safe-b)); width: max-content; }
+}
+@media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+
+/* ---------- 全部畫面、樣式規格 ---------- */
+.sheetpage { max-width: 1360px; margin: 0 auto; padding: var(--s6) var(--s4) 64px; } .sheetpage h1 { font-size: 30px; } .sheetpage > p { max-width: 62ch; margin: var(--s2) 0 var(--s4); color: var(--muted); }
+.shot { margin-top: 48px; } .shot h2 { font-size: 22px; } .shot > p { max-width: 62ch; color: var(--muted); margin: 4px 0 var(--s4); }
+.pair { display: flex; flex-wrap: wrap; gap: var(--s5); align-items: flex-start; } .pair figure { max-width: 100%; } .pair figcaption { font-size: 13px; color: var(--muted); margin-bottom: 6px; }
+.win { overflow: hidden; border-radius: 14px; border: 1px solid var(--line); box-shadow: var(--shadow); position: relative; background: var(--panel); } .win iframe { border: 0; transform-origin: 0 0; display: block; }
+.spec { margin-top: 40px; } .spec > h2 { font-size: 22px; margin-bottom: var(--s3); } .themes { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 420px), 1fr)); gap: var(--s4); } .themes > div { background: var(--panel); color: var(--text); padding: var(--s4); border-radius: var(--r-l); border: 1px solid var(--line); }
+.sw { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: var(--s3); margin-top: var(--s3); } .sw li { display: flex; gap: 10px; align-items: center; font-size: 13px; } .sw i { width: 36px; height: 36px; border-radius: 9px; border: 1px solid var(--line); flex: none; } .sw code { display: block; color: var(--muted); }
+.show { display: flex; flex-wrap: wrap; gap: var(--s3); align-items: center; margin-top: var(--s3); }
+table { border-collapse: collapse; width: 100%; background: var(--panel); border-radius: var(--r-m); } th, td { text-align: left; padding: 10px 14px; border-bottom: 1px solid var(--line); font-weight: 400; } th { color: var(--muted); font-size: 13px; }
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs id="icons"></defs></svg>
+<nav id="demo" aria-label="Demo 切換"><button data-view="app">操作</button><button data-view="board">全部畫面</button><button data-view="spec">樣式規格</button><select id="jump" aria-label="跳到畫面"></select></nav>
+<div id="app">
+    <main id="panel">
+        <button id="grab" aria-label="拉動面板：點一下換高度"></button>
+        <div id="top"></div>
+        <div class="body" id="body"></div>
+    </main>
+    <div id="split" role="separator" aria-orientation="vertical" aria-label="調整行程和地圖的寬度" tabindex="0"><button id="fold"></button></div>
+    <section id="map" aria-label="示意地圖">
+        <div id="stage"></div>
+        <svg id="basebox" aria-hidden="true" style="pointer-events:none"><g id="base"></g></svg>
+        <svg id="lines" aria-hidden="true" style="pointer-events:none"></svg>
+        <div id="pins"></div>
+        <div id="tools">
+            <div class="find">
+                <form id="search" role="search"><svg class="i"><use href="#search-i"/></svg><input id="q" type="search" placeholder="搜尋景點、餐廳、地址" aria-label="搜尋" autocomplete="off" enterkeyhint="search"><button type="button" class="btn icon" id="wipe" aria-label="清除搜尋" hidden><svg class="i"><use href="#x"/></svg></button></form>
+                <button class="btn float" id="layers" aria-label="地圖來源" aria-haspopup="menu"><svg class="i"><use href="#layers-i"/></svg></button>
+            </div>
+            <div class="cats" id="cats"><button class="btn icon float l" aria-label="往左看分類" hidden tabindex="-1"><svg class="i"><use href="#left"/></svg></button><div role="toolbar" aria-label="分類"></div><button class="btn icon float r" aria-label="往右看分類" hidden tabindex="-1"><svg class="i"><use href="#right"/></svg></button></div>
+        </div>
+        <div id="corner"><div class="zoom"><button class="btn icon" data-zoom="1.5" aria-label="放大"><svg class="i"><use href="#plus"/></svg></button><button class="btn icon" data-zoom=".667" aria-label="縮小"><svg class="i"><use href="#minus"/></svg></button></div><div class="pick" data-pick role="group" aria-label="地圖顯示哪一天"></div></div>
+        <aside id="results" aria-label="搜尋結果" hidden></aside>
+        <button id="reopen" class="btn float" hidden></button>
+        <span class="credit logo">標誌位置</span><span class="credit copy" id="copy"></span>
+    </section>
+</div>
+<div id="board" class="sheetpage" hidden></div>
+<div id="spec" class="sheetpage" hidden></div>
+<div id="menu" role="menu" hidden></div>
+<div id="toast" role="status" hidden></div>
+<script>
+"use strict";
+const $ = (id) => document.getElementById(id), query = new URLSearchParams(location.search);
+const safe = (text) => String(text).replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
+const icon = (name) => `<svg class="i" aria-hidden="true"><use href="#${name}"/></svg>`;
+const phone = matchMedia("(max-width: 760px)"), night = matchMedia("(prefers-color-scheme: dark)"), calm = matchMedia("(prefers-reduced-motion: reduce)");
+
+// ========== 圖示（自製，24 × 24） ==========
+const ICONS = {
+    left: "M15 5l-7 7 7 7", right: "M9 5l7 7-7 7", x: "M6 6l12 12M18 6L6 18", plus: "M12 5v14M5 12h14", minus: "M5 12h14", check: "M5 12.500l4.500 4.500L19 7.500",
+    "search-i": "M10.500 4a6.500 6.500 0 1 0 0 13 6.500 6.500 0 0 0 0-13zM15.500 15.500L20 20", "layers-i": "M12 4l8.500 4.500L12 13 3.500 8.500zM4 13l8 4.200 8-4.200",
+    more: "M5.500 12h.01M12 12h.01M18.500 12h.01", grip: "M9 6h.01M15 6h.01M9 12h.01M15 12h.01M9 18h.01M15 18h.01", swap: "M4 9h15l-4-4M20 15H5l4 4",
+    bed: "M3.500 18.500V6M3.500 15h17v3.500M20.500 15v-2.500a3 3 0 0 0-3-3H10V15M6.800 9.800h.01", walk: "M13 4.500h.01M9.500 20l2-5.500-2-2.500 1-4 3 .5 1.500 3 2.500 1M11.500 14.500l3 2 .8 3.500M10.500 8L8 9.500 7.500 12",
+    train: "M7 4h10a2 2 0 0 1 2 2v8a3 3 0 0 1-3 3H8a3 3 0 0 1-3-3V6a2 2 0 0 1 2-2zM5 11h14M9 14h.01M15 14h.01M8 17l-2 3M16 17l2 3", car: "M4 16v-3.500l2-5.500h12l2 5.500V16zM4 12.500h16M7 16v2M17 16v2M7.500 14.200h.01M16.500 14.200h.01",
+    bus: "M6 5h12a1.500 1.500 0 0 1 1.500 1.500V17h-15V6.500A1.500 1.500 0 0 1 6 5zM4.500 12h15M7.500 17v2M16.500 17v2M8 14.500h.01M16 14.500h.01",
+    shrine: "M3 6c6 2 12 2 18 0M5 10.500h14M7.500 7.300V20M16.500 7.300V20M12 7.500v3", tower: "M12 3v4M9.500 20L12 7l2.500 13M8 20h8M10.200 14h3.600", park: "M12 20v-7M12 14c-4 0-6-2-6-5a6 6 0 0 1 12 0c0 3-2 5-6 5z",
+    food: "M4 11h16a8 8 0 0 1-16 0zM8 20h8M9 7.500c-1-1.500 1-2 0-3.500M14 7.500c-1-1.500 1-2 0-3.500", cup: "M5 9h11v5a5 5 0 0 1-5 5h-1a5 5 0 0 1-5-5zM16 10.500h1.500a2 2 0 0 1 0 4.500H16M9 6V4M12.500 6V4", bag: "M5 8h14l-1 12H6zM9 8V7a3 3 0 0 1 6 0v1",
+    museum: "M4 9l8-5 8 5zM6 12v5M10 12v5M14 12v5M18 12v5M4 20h16", sea: "M4 15l2 4h12l2-4zM12 15V4l6 8h-6M3 21.500h18", spa: "M5 14c0 3 3 5 7 5s7-2 7-5M9 12c-1.500-2 1.500-3 0-6M13 12c-1.500-2 1.500-3 0-6", castle: "M4 20v-9h3V8h3V5h4v3h3v3h3v9zM10.500 20v-4h3v4"
+};
+$("icons").innerHTML = Object.entries(ICONS).map(([id, d]) => `<symbol id="${id}" viewBox="0 0 24 24"><path d="${d}"${["more", "grip"].includes(id) ? ' stroke-width="3"' : ""}/></symbol>`).join("");
+
+// ========== 範例資料。座標、時間、票價、住宿都是示意 ==========
+const P = {};   // 代號 → { name, area, cat, icon, x, y, city, stay 停留分鐘 }
+const TINT = { shrine: "var(--d1)", tower: "var(--d0)", park: "var(--d2)", food: "var(--d1)", cup: "var(--d3)", bag: "var(--d4)", museum: "var(--d5)", sea: "var(--d0)", spa: "var(--d3)", castle: "var(--d2)", train: "var(--d5)" };
+`senso|淺草寺|淺草|神社寺廟|shrine|500|1040|t|90
+skytree|東京晴空塔|押上|夜景|tower|562|1052|t|100
+ueno|上野公園|上野|公園|park|425|1045|t|80
+ameyoko|阿美橫丁|上野|吃的|food|442|1082|t|70
+tsukiji|築地場外市場|築地|吃的|food|447|1216|t|70
+tokyo|東京車站|丸之內|景點|train|422|1160|t|40
+tower|東京鐵塔|芝公園|夜景|tower|372|1238|t|80
+meiji|明治神宮|原宿|神社寺廟|shrine|262|1162|t|80
+nezu|根津神社|根津|神社寺廟|shrine|392|1010|t|50
+hie|日枝神社|赤坂|神社寺廟|shrine|352|1182|t|40
+gyoen|新宿御苑|新宿|公園|park|288|1125|t|90
+kiyosumi|清澄白河咖啡街|清澄白河|咖啡甜點|cup|512|1142|t|60
+yanaka|谷中銀座商店街|谷中|伴手禮|bag|398|984|t|60
+kappa|合羽橋道具街|淺草|購物|bag|468|1052|t|60
+ginza|銀座|銀座|購物|bag|412|1196|t|90
+museum|國立科學博物館|上野|博物館|museum|446|1028|t|90
+daikan|代官山|代官山|咖啡甜點|cup|282|1236|t|70
+odaiba|台場海濱公園|台場|親子|sea|432|1296|t|80
+asaichi|仙台朝市|仙台站前|吃的|food|630|318|s|50
+aoba|青葉城址|青葉山|景點|castle|572|318|s|80
+jozenji|定禪寺通|國分町|公園|park|606|272|s|60
+zuihoden|瑞鳳殿|靈屋下|景點|castle|594|352|s|50
+osaki|大崎八幡宮|八幡|神社寺廟|shrine|556|258|s|40
+sendai|仙台車站|仙台站前|伴手禮|train|650|292|s|50
+zuiganji|瑞巖寺|松島|神社寺廟|shrine|764|190|s|60
+godaido|五大堂|松島|景點|shrine|786|204|s|30
+boat|松島灣遊船|松島|親子|sea|802|232|s|50
+shiogama|鹽竈神社|鹽竈|神社寺廟|shrine|732|248|s|50
+gyutan|牛舌通|仙台站前|吃的|food|662|308|s|60
+zunda|毛豆甜點小路|仙台站前|咖啡甜點|cup|640|276|s|30
+akiu|秋保溫泉|秋保|溫泉|spa|482|372|s|120
+mediatheque|仙台媒體中心|國分町|博物館|museum|592|284|s|50`.split("\n").forEach((line) => { const [id, name, area, cat, ic, x, y, city, stay] = line.split("|"); P[id] = { id, name, area, cat, icon: ic, x: +x, y: +y, city, stay: +stay }; });
+const HOTELS = `h1|淺草川畔旅宿|淺草|506|1114|t|3200
+h2|上野公園旁青旅|上野|398|1054|t|1450
+h3|押上小旅館|押上|584|1076|t|2600
+h4|日本橋商務飯店|日本橋|440|1140|t|2900
+h5|仙台站前飯店|仙台站前|658|298|s|2750
+h6|國分町小旅館|國分町|618|290|s|1900
+h7|松島灣景旅宿|松島|776|216|s|5400
+h8|廣瀨川溫泉旅館|青葉山|584|332|s|4300`.split("\n").map((line) => { const [id, name, area, x, y, city, price] = line.split("|"); return { id, name, area, x: +x, y: +y, city, price: +price }; });
+const hotel = (id) => HOTELS.find((h) => h.id === id);
+const CATS = ["推薦景點", "吃的", "咖啡甜點", "景點", "神社寺廟", "公園", "夜景", "博物館", "購物", "伴手禮", "溫泉", "親子"];
+const BEST = ["skytree", "meiji", "tower", "ginza", "zuihoden", "boat", "akiu", "gyoen", "aoba", "godaido", "kiyosumi", "museum"];
+const CITY = { t: "東京", s: "仙台" };
+
+const S = {
+    screen: "plan", theme: "auto", day: -1, source: "OpenFreeMap", folded: false, sheet: "half", chosen: "",
+    trip: { title: "範例旅行三天", start: "2027-04-08", way: "大眾運輸", pace: "適中" },
+    days: [
+        { city: "東京", note: "淺草到上野，沿著隅田川慢慢走", stops: ["senso", "skytree", "ueno", "ameyoko"], stay: "h1" },
+        { city: "東京 → 仙台", note: "早上吃築地，中午搭新幹線北上", stops: ["tsukiji", "tokyo", "asaichi", "aoba", "jozenji"], stay: "" },
+        { city: "松島、仙台", note: "上午看海，下午買伴手禮回程", stops: ["zuiganji", "boat", "shiogama", "sendai"], stay: "" }
+    ],
+    ways: {}, leg: null, night: 0, pickWay: "", pickStay: "",
+    find: { label: "", cat: "", text: "", from: "Google", open: false, bounds: null }, moved: false,
+    form: { places: "東京、仙台", start: "2027-04-08", days: 3, way: "大眾運輸", pace: "適中" }
+};
+
+// ========== 計算 ==========
+const clock = (min) => `${String(Math.floor(min / 60) % 24).padStart(2, "0")}:${String(min % 60).padStart(2, "0")}`;
+const long = (min) => min < 60 ? `${min} 分` : `${Math.floor(min / 60)} 小時${min % 60 ? ` ${min % 60} 分` : ""}`;
+const far = (a, b) => a.city !== b.city ? 350 : Math.hypot(a.x - b.x, a.y - b.y) * .04;
+const five = (n) => Math.max(3, Math.round(n));
+function waysOf(a, b) {
+    const km = far(a, b);
+    if (km > 100) return [
+        { id: "train", icon: "train", name: "新幹線", min: 95, cost: 11400, steps: "東京車站上車，直達仙台車站" },
+        { id: "bus", icon: "bus", name: "高速巴士", min: 340, cost: 4500, steps: "車程最久，票價最低" },
+        { id: "car", icon: "car", name: "開車", min: 260, cost: 9200, steps: "東北自動車道，費用只算過路費" }];
+    const walk = { id: "walk", icon: "walk", name: "步行", min: five(km * 14), cost: 0, steps: `約 ${km.toFixed(1)} 公里` };
+    const train = { id: "train", icon: "train", name: "電車", min: five(8 + km * 2.4), cost: 180 + Math.round(km / 2) * 30, steps: "含走到車站和候車的時間" };
+    const taxi = { id: "taxi", icon: "car", name: "計程車", min: five(4 + km * 3), cost: 500 + Math.round(km * 4) * 100, steps: "依路況會有變動" };
+    return km < 1.4 ? [walk, taxi, train] : [train, taxi, walk];
+}
+const wayOf = (a, b) => { const all = waysOf(P[a], P[b]); return all.find((w) => w.id === S.ways[`${a}>${b}`]) ?? all[0]; };
+function times(day) {
+    let now = 540;
+    return day.stops.map((id, i) => { if (i) now += wayOf(day.stops[i - 1], id).min; const from = now; now += P[id].stay; return [from, now]; });
+}
+const dateOf = (i) => { const d = new Date(`${S.trip.start}T12:00:00`); d.setDate(d.getDate() + i); return { text: `${d.getMonth() + 1}/${d.getDate()}`, week: "日一二三四五六"[d.getDay()] }; };
+const color = (i) => `--c:var(--d${i % 6})`;
+const yen = (n) => n ? `¥${n.toLocaleString("en-US")}` : "免費";
+const numberWord = (n) => "零一二三四五六"[n];
+function found() {
+    const { cat, text, from, bounds } = S.find;
+    let list = cat === "推薦景點" ? BEST.map((id) => P[id]) : Object.values(P).filter((p) => cat ? p.cat === cat : [p.name, p.area, p.cat, CITY[p.city]].some((w) => w.includes(text)));
+    if (bounds) list = list.filter((p) => p.x > bounds[0] && p.x < bounds[2] && p.y > bounds[1] && p.y < bounds[3]);
+    return from === "Funliday" ? [...list].reverse() : list;   // 示意：兩個來源的順序不同
+}
+const dayWith = (id) => S.days.findIndex((d) => d.stops.includes(id));
+
+// ========== 畫面 ==========
+const act = (name, more = "") => `data-act="${name}" data-k="${name}${safe(more.replace(/[^\w>-]/g, ""))}" ${more}`;
+function header({ title, sub = "", back, buttons = "" }) {
+    return `<div class="head"><button class="back desk-only" ${act("back")}>${icon("left")}${back}</button><div class="row"><button class="back phone-only" ${act("back", 'data-p="1"')} aria-label="返回${back}">${icon("left")}</button><div class="words"><h1 class="cut">${safe(title)}</h1>${sub ? `<p class="muted small cut">${safe(sub)}</p>` : ""}</div>${buttons}</div></div>`;
+}
+const pick = () => [["全部", -1], ...S.days.map((_, i) => [`${dateOf(i).text}`, i])].map(([text, i]) => `<button ${act("day", `data-i="${i}"`)} style="${i < 0 ? "" : color(i)}" aria-pressed="${S.day === i}" ${i < 0 ? "" : `aria-label="${text}，第 ${i + 1} 天"`}>${text}</button>`).join("");
+
+function planTop() {
+    const last = dateOf(S.days.length - 1);
+    return header({ back: "我的旅行", title: S.trip.title, sub: `${dateOf(0).text}（${dateOf(0).week}）– ${last.text}（${last.week}）・${S.trip.way}・步調${S.trip.pace}`,
+        buttons: `<button class="btn soft" ${act("stays")}>${icon("bed")}住宿</button><button class="btn icon soft" ${act("more")} aria-label="更多" aria-haspopup="menu">${icon("more")}</button>` })
+        + `<div class="dayrow phone-only"><div class="pick" role="group" aria-label="看哪一天">${pick()}</div><button class="btn soft" ${act("flip")}>${S.sheet === "peek" ? "看行程" : "看地圖"}</button></div>`;
+}
+function planBody() {
+    return `<div class="days">${S.days.map((day, i) => {
+        const { text, week } = dateOf(i), at = times(day), bed = hotel(day.stay), lastDay = i === S.days.length - 1;
+        return `<section class="day" data-day="${i}" style="${color(i)}" aria-label="第 ${i + 1} 天"><header>
+            <div class="date"><h2 class="num">${text}（${week}）</h2><span class="muted small">第 ${i + 1} 天</span><button class="btn" ${act("swap", `data-i="${i}"`)} aria-haspopup="menu" ${S.days.length < 2 ? "disabled" : ""}>${icon("swap")}對調</button><button class="btn icon grip" data-grip="day" data-i="${i}" data-k="gd${i}" aria-label="移動第 ${i + 1} 天，用左右鍵">${icon("grip")}</button></div></header>
+            <h3 style="margin-top:4px;font-size:16px">${safe(day.city)}</h3>
+            ${lastDay ? "" : `<button class="stay ${bed ? "" : "none"}" ${act("stay", `data-i="${i}"`)}>${icon(bed ? "bed" : "plus")}<span class="cut">${bed ? safe(bed.name) : "選住宿"}</span>${bed ? `<span class="muted small">更換</span>` : ""}</button>`}
+            <p class="muted small" style="margin:8px 0 4px">${safe(day.note)}</p>
+            <ol data-list="${i}">${day.stops.map((id, k) => { const p = P[id], next = day.stops[k + 1], way = next && wayOf(id, next);
+                return `<li data-stop="${id}"><div class="stop ${S.chosen === id ? "on" : ""}"><time class="num">${clock(at[k][0])}</time><span class="dot num">${k + 1}</span><button class="name" ${act("choose", `data-id="${id}"`)}><b class="cut">${safe(p.name)}</b><span class="muted small num">到 ${clock(at[k][1])}</span></button><span class="thumb" style="--tc:${TINT[p.icon]}">${icon(p.icon)}</span><button class="grip" data-grip="stop" data-id="${id}" data-k="gs${id}" aria-label="移動${safe(p.name)}，用方向鍵">${icon("grip")}</button></div>
+                ${way ? `<div class="leg"><span></span><i></i><button ${act("leg", `data-a="${id}" data-b="${next}"`)} aria-label="${way.name} ${long(way.min)}，看怎麼過去">${icon(way.icon)}${way.name} ${long(way.min)}${icon("right")}</button></div>` : ""}</li>`; }).join("")}</ol>
+            ${day.stops.length ? "" : `<p class="empty">還沒有安排。搜尋地點後按「加入」，或把別天的景點拖過來。</p>`}</section>`; }).join("")}</div>`;
+}
+const twoSources = () => ["Google", "Funliday"].map((name) => `<button ${act("from", `data-v="${name}"`)} aria-pressed="${S.find.from === name}">問 ${name}</button>`).join("");
+function resultsHtml() {
+    const list = found();
+    return `<div class="rhead"><div class="row"><h2 class="cut" aria-live="polite">${safe(S.find.label)}：${list.length} 個</h2><button class="btn icon" ${act("close-results")} aria-label="關閉搜尋結果">${icon("x")}</button></div>
+        <div class="row"><div class="seg" role="group" aria-label="搜尋來源">${twoSources()}</div></div>
+        <div class="row"><button class="btn line" ${act("here")}>${icon("search-i")}搜尋這一帶</button><button class="btn" ${act("clear")}>清除</button></div></div>`;
+}
+function resultsList() {
+    const list = found();
+    return list.length ? `<ul>${list.map((p) => { const d = dayWith(p.id); return `<li class="item ${S.chosen === p.id ? "on" : ""}" data-item="${p.id}"><button ${act("choose", `data-id="${p.id}"`)}><b class="cut">${safe(p.name)}</b><span class="muted small cut" style="display:block">${p.cat}・${CITY[p.city]} ${p.area}</span></button>${d < 0 ? `<button class="btn soft" ${act("add", `data-id="${p.id}"`)} aria-haspopup="menu" aria-label="把${safe(p.name)}加入行程">${icon("plus")}加入</button>` : `<span class="small muted" style="white-space:nowrap">第 ${d + 1} 天</span>`}</li>`; }).join("")}</ul>` : `<p class="muted" style="padding:24px 16px">這裡沒有找到。移動地圖後再按「搜尋這一帶」，或換一個分類。</p>`;
+}
+function legView() {
+    const { a, b } = S.leg, A = P[a], B = P[b], i = dayWith(a), day = S.days[i], k = day.stops.indexOf(a), out = times(day)[k][1], now = S.pickWay || wayOf(a, b).id;
+    return { top: header({ back: "每天行程", title: "怎麼過去", sub: `第 ${i + 1} 天・${clock(out)} 出發` }),
+        body: `<div class="pad" style="${color(i)}"><div class="ends"><span class="dot">${k + 1}</span><b>${safe(A.name)}</b><i></i><span></span><span class="dot">${k + 2}</span><b>${safe(B.name)}</b></div>
+        <div class="ways" role="radiogroup" aria-label="交通方式">${waysOf(A, B).map((w) => `<button class="way" role="radio" aria-checked="${w.id === now}" tabindex="${w.id === now ? 0 : -1}" ${act("way", `data-v="${w.id}"`)}>${icon(w.icon)}<b>${w.name}</b><span class="big num">${long(w.min)}</span><span class="steps">${w.steps}</span><span class="steps num">${clock(out + w.min)} 抵達・${yen(w.cost)}</span></button>`).join("")}</div>
+        <p class="muted small" style="margin-top:12px">換交通方式後，這一天後面的時間會一起往後或往前移。</p><div class="acts"><button class="btn main" ${act("use-way")}>用${waysOf(A, B).find((w) => w.id === now).name}過去</button></div></div>` };
+}
+function stayOptions() {
+    const day = S.days[S.night], next = S.days[S.night + 1], from = P[day?.stops.at(-1)], to = P[next?.stops[0]], city = from?.city ?? to?.city;
+    const list = HOTELS.filter((h) => !city || h.city === city).map((h) => ({ ...h, a: from && waysOf(from, h)[0], b: to && waysOf(h, to)[0] }));
+    return { from, to, list: list.sort((x, y) => (x.a?.min ?? 0) + (x.b?.min ?? 0) - (y.a?.min ?? 0) - (y.b?.min ?? 0)) };
+}
+function stayView() {
+    const { from, to, list } = stayOptions(), now = S.days[S.night].stay, nights = S.days.length - 1;
+    return { top: header({ back: "每天行程", title: "選住宿", sub: `${dateOf(S.night).text} 入住，${dateOf(S.night + 1).text} 退房・順路的排前面` }),
+        body: `<div class="pad"><div class="seg" role="group" aria-label="哪一晚" style="display:flex;margin-bottom:16px;overflow:auto">${Array.from({ length: nights }, (_, i) => `<button ${act("night", `data-i="${i}"`)} aria-pressed="${i === S.night}">第 ${i + 1} 晚${S.days[i].stay ? "　已選" : ""}</button>`).join("")}</div>
+        <ul class="ways">${list.map((h) => `<li class="hotel ${h.id === now ? "on" : ""}" data-hotel="${h.id}"><div class="row"><span class="thumb" style="--tc:var(--d4)">${icon("bed")}</span><div><b class="cut" style="display:block;font-size:16px">${safe(h.name)}</b><span class="muted small">${CITY[h.city]} ${h.area}</span></div><div style="text-align:right"><b class="num">NT$${h.price.toLocaleString("en-US")}</b><span class="muted small" style="display:block">一晚</span></div></div>
+            <div class="near"><div><span class="muted cut" style="display:block">${from ? `從${safe(from.name)}` : "前一站未定"}</span><b>${h.a ? `${h.a.name} ${long(h.a.min)}` : "—"}</b></div>${icon("bed")}<div><span class="muted cut" style="display:block">${to ? `到${safe(to.name)}` : "隔天未定"}</span><b>${h.b ? `${h.b.name} ${long(h.b.min)}` : "—"}</b></div></div>
+            <button class="btn ${h.id === now ? "line" : "main"}" ${act("take", `data-id="${h.id}"`)}>${h.id === now ? `${icon("check")}已選，按一下取消` : "住這裡"}</button></li>`).join("")}</ul></div>` };
+}
+const choice = (name, list) => `<div class="seg" role="group">${list.map((v) => `<button type="button" ${act("form", `data-n="${name}" data-v="${v}"`)} aria-pressed="${S.form[name] === v}">${v}</button>`).join("")}</div>`;
+function newView() {
+    const f = S.form, pace = { 輕鬆: "一天約 3 站，留時間休息", 適中: "一天約 4 到 5 站", 緊湊: "一天 6 站以上" };
+    return { top: header({ back: "我的旅行", title: "新增旅行" }), body: `<form class="pad" id="new">
+        <div class="field"><label for="f-places">去哪裡</label><input class="text" id="f-places" value="${safe(f.places)}" placeholder="例如：東京、仙台" required><span class="muted small">去好幾個城市時，用「、」隔開</span></div>
+        <div class="two"><div class="field"><label for="f-start">哪一天出發</label><input class="text" id="f-start" type="date" value="${f.start}" required></div><div class="field"><span style="font-weight:600;margin-bottom:2px">幾天</span><div class="step"><button type="button" class="btn icon" ${act("less")} aria-label="少一天" ${f.days < 2 ? "disabled" : ""}>${icon("minus")}</button><output>${f.days} 天</output><button type="button" class="btn icon" ${act("plus")} aria-label="多一天" ${f.days > 5 ? "disabled" : ""}>${icon("plus")}</button></div></div></div>
+        <fieldset class="field"><legend>主要怎麼移動</legend>${choice("way", ["大眾運輸", "開車", "都可以"])}</fieldset>
+        <fieldset class="field"><legend>步調</legend>${choice("pace", Object.keys(pace))}<span class="muted small">${pace[f.pace]}</span></fieldset>
+        <div class="acts"><button class="btn main">建立旅行</button></div></form>` };
+}
+const tripsView = () => ({ top: header({ back: "", title: "我的旅行" }).replace(/<button class="back.*?<\/button>/g, ""), body: `<div class="pad ways"><button class="btn main" ${act("new")}>${icon("plus")}新增旅行</button><button class="trip" ${act("open")}><span class="thumb" style="--tc:var(--d0)">${icon("tower")}</span><span><b class="cut" style="display:block">${safe(S.trip.title)}</b><span class="muted small">${dateOf(0).text} 出發・${S.days.length} 天・${S.days.reduce((n, d) => n + d.stops.length, 0)} 個景點</span></span>${icon("right")}</button></div>` });
+
+/** 面板重畫後，焦點回到同一個按鈕，鍵盤操作才不會中斷。 */
+let shown = "";
+function render({ fit = false } = {}) {
+    const mark = document.activeElement?.dataset?.k, small = phone.matches, looking = S.find.open && S.find.label;
+    document.documentElement.dataset.theme = S.theme === "auto" ? (night.matches ? "dark" : "light") : S.theme;
+    const kind = small && looking && S.screen === "plan" ? "results" : S.screen;
+    const view = kind === "results" ? { top: resultsHtml(), body: resultsList() } : kind === "plan" ? { top: planTop(), body: planBody() } : { leg: legView, stay: stayView, new: newView, trips: tripsView }[kind]();
+    $("top").innerHTML = view.top;
+    $("body").innerHTML = view.body;
+    $("body").classList.toggle("snap", kind === "plan");
+    if (shown !== kind) { $("body").scrollTo(0, 0); shown = kind; }
+    const page = ["new", "trips"].includes(S.screen);
+    $("app").dataset.sheet = page ? "page" : S.sheet;
+    $("app").classList.toggle("folded", S.folded && !small);
+    sizeSheet();
+    $("fold").innerHTML = icon("right");
+    $("fold").setAttribute("aria-label", S.folded ? "展開地圖" : "收起地圖");
+    $("fold").title = S.folded ? "展開地圖" : "收起地圖";
+    document.querySelector("[data-pick]").innerHTML = pick();
+    $("tools").hidden = page; $("corner").hidden = page;
+    $("cats").hidden = small && kind === "plan" && S.sheet !== "peek";
+    const aside = !small && looking && !page;
+    $("results").hidden = !aside;
+    if (aside) { const top = $("results").querySelector(".body")?.scrollTop ?? 0; $("results").innerHTML = `${resultsHtml()}<div class="body">${resultsList()}</div>`; $("results").querySelector(".body").scrollTop = top; } else $("results").replaceChildren();
+    $("map").classList.toggle("with-results", Boolean(aside));
+    $("reopen").hidden = small || page || S.find.open || !S.find.label;
+    $("reopen").textContent = `${S.find.label}：${found().length} 個`;
+    $("wipe").hidden = !$("q").value && !S.find.label;
+    for (const chip of catRow.children) chip.setAttribute("aria-pressed", String(chip.textContent === S.find.cat));
+    $("map").classList.toggle("google", S.source === "Google");
+    $("copy").textContent = `示意地圖・${S.source}${small ? "" : " 版權文字位置"}`;
+    if (mark) [...document.querySelectorAll(`[data-k="${CSS.escape(mark)}"]`)].find((el) => el.checkVisibility())?.focus({ preventScroll: true });
+    drawPins();
+    moreCats();
+    if (fit) fitMap(); else place();
+}
+
+// ========== 手機的下方面板 ==========
+function sheetPx(name = S.sheet) { const h = $("app").clientHeight; return name === "peek" ? Math.min(h * .4, $("top").offsetHeight + 24) : name === "full" ? h - 12 : Math.round(h * .56); }
+function sizeSheet() {
+    if (!phone.matches) return;
+    const page = $("app").dataset.sheet === "page";
+    if (!page) $("panel").style.setProperty("--sheet", `${sheetPx()}px`);
+    $("map").style.setProperty("--sheet-px", `${sheetPx()}px`);
+}
+function setSheet(name) { S.sheet = name; render({ fit: !S.moved }); }
+{
+    let from = null;
+    $("panel").addEventListener("pointerdown", (event) => {
+        if (!phone.matches || $("app").dataset.sheet === "page" || !(event.target.closest("#grab") || (event.target.closest(".head, .rhead") && !event.target.closest("button")))) return;
+        from = { y: event.clientY, h: $("panel").offsetHeight, moved: false, id: event.pointerId };
+        $("panel").setPointerCapture(event.pointerId);
+    });
+    $("panel").addEventListener("pointermove", (event) => {
+        if (!from) return;
+        const by = from.y - event.clientY;
+        if (Math.abs(by) > 5) from.moved = true;
+        if (!from.moved) return;
+        $("panel").classList.add("moving");
+        $("panel").style.setProperty("--sheet", `${Math.max(sheetPx("peek"), Math.min(sheetPx("full"), from.h + by))}px`);
+    });
+    const end = (event) => {
+        if (!from) return;
+        const { moved } = from, h = $("panel").offsetHeight;
+        from = null;
+        $("panel").classList.remove("moving");
+        if (event.type === "pointercancel") return sizeSheet();
+        if (moved) { swallow = performance.now(); setSheet(["peek", "half", "full"].reduce((a, b) => Math.abs(sheetPx(a) - h) <= Math.abs(sheetPx(b) - h) ? a : b)); }
+    };
+    $("panel").addEventListener("pointerup", end);
+    $("panel").addEventListener("pointercancel", end);
+}
+let swallow = 0;   // 拖曳放開後緊接著的點擊不算
+addEventListener("click", (event) => { if (event.isTrusted && performance.now() - swallow < 60) { event.stopPropagation(); event.preventDefault(); } swallow = 0; }, true);
+$("grab").addEventListener("click", () => setSheet({ half: "full", full: "peek", peek: "half" }[S.sheet]));
+
+// ========== 分隔線 ==========
+{
+    let on = false;
+    const set = (x) => { const w = $("app").clientWidth; $("app").style.setProperty("--left", `${Math.max(30, Math.min(68, x / w * 100))}%`); if (S.moved) place(); else fitMap(true); moreCats(); };
+    $("split").addEventListener("pointerdown", (event) => { if (event.target.closest("#fold") || S.folded) return; on = true; $("split").setPointerCapture(event.pointerId); });
+    $("split").addEventListener("pointermove", (event) => { if (on) set(event.clientX - 7); });
+    for (const type of ["pointerup", "pointercancel"]) $("split").addEventListener(type, () => { on = false; });
+    $("split").addEventListener("keydown", (event) => { const by = { ArrowLeft: -40, ArrowRight: 40 }[event.key]; if (by && !S.folded && event.target === $("split")) { event.preventDefault(); set($("panel").offsetWidth + by); } });
+    $("fold").addEventListener("click", () => { S.folded = !S.folded; render({ fit: !S.folded && !S.moved }); });
+}
+
+// ========== 選單與提示 ==========
+let anchor = null;
+function openMenu(from, html) {
+    if (anchor === from) return closeMenu();
+    anchor = from;
+    const menu = $("menu");
+    menu.innerHTML = html; menu.hidden = false;
+    from.setAttribute("aria-expanded", "true");
+    const a = from.getBoundingClientRect(), w = menu.offsetWidth, h = menu.offsetHeight;
+    menu.style.left = `${Math.max(8, Math.min(innerWidth - w - 8, a.right - w))}px`;
+    menu.style.top = `${a.bottom + 6 + h > innerHeight - 8 ? Math.max(8, a.top - h - 6) : a.bottom + 6}px`;
+    menu.querySelector("button")?.focus({ preventScroll: true });
+}
+function closeMenu(back = false) { if (!anchor) return; const key = anchor.dataset.k, old = anchor; anchor = null; $("menu").hidden = true; old.removeAttribute("aria-expanded"); if (back) (old.isConnected ? old : document.querySelector(`[data-k="${key}"]`))?.focus(); }
+addEventListener("pointerdown", (event) => { if (anchor && !event.target.closest("#menu") && !anchor.contains(event.target)) closeMenu(); }, true);
+addEventListener("resize", () => closeMenu());
+$("menu").addEventListener("keydown", (event) => {
+    const all = [...$("menu").querySelectorAll("button")], at = all.indexOf(document.activeElement), by = { ArrowDown: 1, ArrowRight: 1, ArrowUp: -1, ArrowLeft: -1 }[event.key];
+    if (by) { event.preventDefault(); all[(at + by + all.length) % all.length].focus(); }
+    if (event.key === "Escape") closeMenu(true);
+    if (event.key === "Tab") closeMenu(true);
+});
+const dayItems = (name, skip = -1, more = "") => S.days.map((d, i) => i === skip ? "" : `<button role="menuitem" data-act="${name}" data-to="${i}" ${more} style="${color(i)}"><span class="c"></span>第 ${i + 1} 天　${dateOf(i).text}（${dateOf(i).week}）</button>`).join("");
+let toastTimer = 0, before = null;
+function toast(text, undo = null) {
+    before = undo;
+    $("toast").innerHTML = `<span>${safe(text)}</span>${undo ? `<button data-act="undo">復原</button>` : `<span style="width:8px"></span>`}`;
+    $("toast").hidden = false;
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => { $("toast").hidden = true; }, 6000);
+}
+const copy = () => JSON.stringify({ days: S.days, ways: S.ways });
+function change(text, work) { const old = copy(); work(); render({ fit: !S.moved }); toast(text, old); }
+
+// ========== 按鈕 ==========
+const go = (screen) => { S.screen = screen; S.moved = false; if (S.sheet === "peek" && screen !== "plan") S.sheet = "half"; render({ fit: true }); };
+const actions = {
+    back() { if (S.screen === "plan") return go("trips"); if (S.screen === "new") return go("trips"); S.leg = null; go("plan"); },
+    new: () => go("new"), open: () => go("plan"),
+    day({ i }) { S.day = +i; S.chosen = ""; S.moved = false; if (S.screen !== "plan") S.screen = "plan"; render({ fit: true }); if (S.day >= 0) showDay(S.day); },
+    flip: () => setSheet(S.sheet === "peek" ? "half" : "peek"),
+    more: (_, el) => openMenu(el, `<p id="look">外觀</p><div class="seg" role="group" aria-labelledby="look">${[["light", "淺色"], ["dark", "深色"], ["auto", "跟著系統"]].map(([v, t]) => `<button data-act="theme" data-v="${v}" aria-pressed="${S.theme === v}">${t}</button>`).join("")}</div><p>原本「更多」裡的項目接在這裡</p>`),
+    theme({ v }) { S.theme = v; closeMenu(true); render(); },
+    source({ v }) { S.source = v; closeMenu(true); render(); },
+    stays() { S.night = Math.max(0, Math.min(S.days.length - 2, S.days.findIndex((d, i) => !d.stay && i < S.days.length - 1))); if (S.days.length < 2) return toast("一天的旅行不用選住宿"); go("stay"); },
+    stay({ i }) { S.night = +i; go("stay"); }, night({ i }) { S.night = +i; S.moved = false; render({ fit: true }); },
+    take({ id }) { const day = S.days[S.night], off = day.stay === id; change(off ? "已取消這一晚的住宿" : `第 ${S.night + 1} 晚住${hotel(id).name}`, () => { day.stay = off ? "" : id; }); },
+    leg({ a, b }) { S.leg = { a, b }; S.pickWay = wayOf(a, b).id; go("leg"); }, way({ v }) { S.pickWay = v; render(); },
+    "use-way"() { const { a, b } = S.leg, name = waysOf(P[a], P[b]).find((w) => w.id === S.pickWay).name; S.screen = "plan"; S.moved = false; change(`改成${name}，時間已重新計算`, () => { S.ways[`${a}>${b}`] = S.pickWay; S.leg = null; }); },
+    swap: ({ i }, el) => openMenu(el, `<p>和哪一天對調？</p>${dayItems("swap-to", +i, `data-i="${i}"`)}`),
+    "swap-to"({ i, to }) { closeMenu(); change(`第 ${+i + 1} 天和第 ${+to + 1} 天已對調`, () => { [S.days[i], S.days[to]] = [S.days[to], S.days[i]]; }); },
+    choose({ id }) { S.chosen = id; if (phone.matches && S.sheet === "full") S.sheet = "half"; render(); lookAt(P[id]); },
+    add: ({ id }, el) => openMenu(el, `<p>加到哪一天？</p>${dayItems("add-to", -1, `data-id="${id}"`)}`),
+    "add-to"({ id, to }) { closeMenu(); change(`${P[id].name}已加到第 ${+to + 1} 天`, () => S.days[to].stops.push(id)); },
+    undo() { if (before) Object.assign(S, JSON.parse(before)); $("toast").hidden = true; if (S.night > S.days.length - 2) S.night = 0; render({ fit: !S.moved }); },
+    from({ v }) { S.find.from = v; render(); }, "close-results"() { S.find.open = false; render({ fit: !S.moved }); },
+    here() { S.find.bounds = seen(); render(); }, clear() { $("q").value = ""; S.find = { ...S.find, label: "", cat: "", text: "", open: false, bounds: null }; S.chosen = ""; render({ fit: !S.moved }); },
+    form({ n, v }) { keepForm(); S.form[n] = v; render(); }, less() { keepForm(); S.form.days--; render(); }, plus() { keepForm(); S.form.days++; render(); }
+};
+document.addEventListener("click", (event) => { const el = event.target.closest("[data-act]"); if (el && !el.disabled) actions[el.dataset.act](el.dataset, el); });
+function keepForm() { S.form.places = $("f-places").value; S.form.start = $("f-start").value || S.form.start; }
+document.addEventListener("submit", (event) => {
+    event.preventDefault();
+    if (event.target.id === "search") return search({ text: $("q").value.trim() });
+    keepForm();
+    const f = S.form, cities = f.places.split(/[、,，\s]+/).filter(Boolean);
+    S.trip = { title: `${cities.join("、")}${numberWord(f.days)}天`, start: f.start, way: f.way, pace: f.pace };
+    while (S.days.length > f.days) S.days.pop();
+    while (S.days.length < f.days) S.days.push({ city: cities.at(-1), note: "還沒有安排", stops: [], stay: "" });
+    S.days.at(-1).stay = ""; S.day = -1;
+    go("plan");
+    toast("旅行已建立（Demo 沿用範例景點）");
+});
+document.addEventListener("keydown", (event) => {
+    const el = event.target, by = { ArrowDown: 1, ArrowRight: 1, ArrowUp: -1, ArrowLeft: -1 }[event.key];
+    if (el.matches?.(".way") && by) { event.preventDefault(); const all = [...document.querySelectorAll(".way")], next = all[(all.indexOf(el) + by + all.length) % all.length]; next.click(); document.querySelector('.way[aria-checked="true"]').focus(); }
+    if (!el.dataset?.grip || !by) return;
+    event.preventDefault();
+    const sideways = event.key === "ArrowLeft" || event.key === "ArrowRight";
+    if (el.dataset.grip === "day") { const i = +el.dataset.i, to = i + by; if (sideways && S.days[to]) { change(`第 ${i + 1} 天移到第 ${to + 1} 天`, () => S.days.splice(to, 0, ...S.days.splice(i, 1))); document.querySelector(`[data-k="gd${to}"]`)?.focus(); } return; }
+    const id = el.dataset.id, d = dayWith(id), k = S.days[d].stops.indexOf(id), to = sideways ? d + by : d, at = sideways ? S.days[to]?.stops.length : k + by;
+    if (S.days[to] && at >= 0 && (sideways || at < S.days[d].stops.length)) moveStop(id, to, at);
+});
+
+// ========== 搜尋與分類 ==========
+function search({ cat = "", text = "" }) {
+    if (!cat && !text) return actions.clear();
+    if (cat) $("q").value = "";
+    S.find = { ...S.find, cat, text, label: cat || text, open: true, bounds: null };
+    S.chosen = ""; S.moved = false; S.screen = "plan"; S.leg = null;
+    if (S.sheet !== "half") S.sheet = "half";
+    if (phone.matches) $("q").blur();
+    render({ fit: true });
+}
+$("wipe").addEventListener("click", () => { actions.clear(); $("q").focus(); });
+$("q").addEventListener("input", () => { $("wipe").hidden = !$("q").value && !S.find.label; });
+$("q").addEventListener("focus", () => { if (phone.matches) $("cats").hidden = false; });
+$("reopen").addEventListener("click", () => { S.find.open = true; render({ fit: !S.moved }); });
+$("layers").addEventListener("click", () => openMenu($("layers"), `<p>地圖來源</p>${["OpenFreeMap", "Google"].map((v) => `<button role="menuitemradio" aria-checked="${S.source === v}" data-act="source" data-v="${v}">${v}${S.source === v ? icon("check") : ""}</button>`).join("")}`));
+const catRow = $("cats").querySelector("div"), [toLeft, toRight] = $("cats").querySelectorAll(":scope > .btn");
+catRow.innerHTML = CATS.map((name, i) => `<button class="chip" tabindex="${i ? -1 : 0}" aria-pressed="false">${name}</button>`).join("");
+function moreCats() {
+    const l = catRow.scrollLeft > 2, r = catRow.scrollLeft < catRow.scrollWidth - catRow.clientWidth - 2;
+    toLeft.hidden = !l; toRight.hidden = !r;
+    $("cats").classList.toggle("l", l); $("cats").classList.toggle("r", r);
+}
+catRow.addEventListener("scroll", moreCats, { passive: true });
+const glide = (by) => catRow.scrollBy({ left: by, behavior: calm.matches ? "auto" : "smooth" });
+toLeft.addEventListener("click", () => glide(-catRow.clientWidth * .7));
+toRight.addEventListener("click", () => glide(catRow.clientWidth * .7));
+catRow.addEventListener("wheel", (event) => {
+    const by = Math.abs(event.deltaX) > Math.abs(event.deltaY) ? event.deltaX : event.deltaY;
+    if (catRow.scrollWidth <= catRow.clientWidth) return;
+    event.preventDefault(); event.stopPropagation();
+    catRow.scrollLeft += event.deltaMode ? by * 30 : by;
+}, { passive: false });
+{
+    let from = null;   // 滑鼠拖曳；觸控直接用瀏覽器的捲動
+    catRow.addEventListener("pointerdown", (event) => { if (event.pointerType === "mouse" && event.button === 0) from = { x: event.clientX, left: catRow.scrollLeft, moved: false }; });
+    addEventListener("pointermove", (event) => {
+        if (!from) return;
+        if (Math.abs(event.clientX - from.x) > 6) { from.moved = true; catRow.classList.add("dragging"); }
+        if (from.moved) catRow.scrollLeft = from.left - (event.clientX - from.x);
+    });
+    for (const type of ["pointerup", "pointercancel"]) addEventListener(type, () => { if (from?.moved) swallow = performance.now(); from = null; catRow.classList.remove("dragging"); });
+}
+catRow.addEventListener("click", ({ target }) => { const name = target.closest(".chip")?.textContent; if (!name) return; rove(target); S.find.cat === name && S.find.open ? actions.clear() : search({ cat: name }); });
+function rove(chip) { for (const c of catRow.children) c.tabIndex = c === chip ? 0 : -1; }
+catRow.addEventListener("keydown", (event) => {
+    const all = [...catRow.children], at = all.indexOf(document.activeElement), to = { ArrowRight: at + 1, ArrowLeft: at - 1, Home: 0, End: all.length - 1 }[event.key];
+    if (to === undefined || !all[to]) return;
+    event.preventDefault(); rove(all[to]); all[to].focus({ preventScroll: true });
+    catRow.scrollTo({ left: all[to].offsetLeft - catRow.clientWidth / 2 + all[to].offsetWidth / 2, behavior: calm.matches ? "auto" : "smooth" });
+});
+
+// ========== 拖曳換天 ==========
+function moveStop(id, to, at) {
+    const d = dayWith(id), k = S.days[d].stops.indexOf(id);
+    if (d === to && k === at) return;
+    change(d === to ? `${P[id].name}已改順序` : `${P[id].name}移到第 ${to + 1} 天`, () => { S.days[d].stops.splice(k, 1); S.days[to].stops.splice(at, 0, id); });
+    document.querySelector(`[data-stop="${id}"]`)?.scrollIntoView({ block: "nearest", inline: "nearest" });
+}
+$("body").addEventListener("pointerdown", (event) => {
+    const grip = event.target.closest("[data-grip]");
+    if (!grip || event.button) return;
+    const whole = grip.dataset.grip === "day", id = grip.dataset.id, i = +grip.dataset.i, item = grip.closest(whole ? ".day" : "li"), start = [event.clientX, event.clientY];
+    const bar = Object.assign(document.createElement("li"), { className: "drop" });
+    let ghost = null, to = -1, at = 0, x = 0, y = 0, timer = 0;
+    const esc = (e) => { if (e.key === "Escape") stop(e); };
+    grip.setPointerCapture(event.pointerId);
+    const aim = () => {
+        const box = $("body").getBoundingClientRect(), edge = 44;   // 靠近邊緣時自動捲動
+        $("body").scrollBy(x > box.right - edge ? 10 : x < box.left + edge ? -10 : 0, y > box.bottom - edge ? 8 : y < box.top + edge ? -8 : 0);
+        const day = [...document.querySelectorAll(".day")].find((el) => { const r = el.getBoundingClientRect(); return x >= r.left - 12 && x <= r.right + 12; });
+        if (!day || x < box.left || x > box.right + 20 || y < box.top - 20) { to = -1; bar.remove(); return; }
+        to = +day.dataset.day;
+        document.querySelectorAll(".day").forEach((el) => el.classList.toggle("over", whole && el === day));
+        if (whole) return;
+        const rows = [...day.querySelectorAll("li[data-stop]")], next = rows.find((row) => { const r = row.querySelector(".stop").getBoundingClientRect(); return y < r.top + r.height / 2; });
+        at = (next ? rows.indexOf(next) : rows.length) - (rows.indexOf(item) >= 0 && rows.indexOf(item) < (next ? rows.indexOf(next) : rows.length) ? 1 : 0);
+        day.querySelector("ol").insertBefore(bar, next ?? null);
+    };
+    const move = (e) => {
+        [x, y] = [e.clientX, e.clientY];
+        if (!ghost) {
+            if (Math.hypot(x - start[0], y - start[1]) < 5) return;
+            ghost = Object.assign(document.createElement("div"), { className: "ghost", textContent: whole ? `第 ${i + 1} 天` : P[id].name });
+            document.body.append(ghost); item.classList.add("lift"); $("body").classList.remove("snap");
+            timer = setInterval(aim, 30);
+        }
+        ghost.style.left = `${Math.min(x, innerWidth - ghost.offsetWidth - 20)}px`; ghost.style.top = `${y}px`;
+    };
+    const stop = (e) => {
+        clearInterval(timer);
+        grip.removeEventListener("pointermove", move); removeEventListener("keydown", esc, true);
+        for (const type of ["pointerup", "pointercancel"]) grip.removeEventListener(type, stop);
+        if (!ghost) return;
+        if (e.type === "pointerup") aim();
+        ghost.remove(); bar.remove(); swallow = performance.now();
+        if (e.type !== "pointerup" || to < 0) return render();
+        if (!whole) { const same = dayWith(id) === to && S.days[to].stops.indexOf(id) === at; return same ? render() : moveStop(id, to, at); }
+        if (to === i) return render();
+        change(`第 ${i + 1} 天移到第 ${to + 1} 天`, () => S.days.splice(to, 0, ...S.days.splice(i, 1)));
+    };
+    grip.addEventListener("pointermove", move);
+    for (const type of ["pointerup", "pointercancel"]) grip.addEventListener(type, stop);
+    addEventListener("keydown", esc, true);
+});
+function showDay(i) { const day = document.querySelector(`[data-day="${i}"]`); if (day) $("body").scrollTo({ left: day.offsetLeft - ($("body").clientWidth - day.offsetWidth) / 2, top: 0, behavior: calm.matches ? "auto" : "smooth" }); }
+
+// ========== 示意地圖 ==========
+const cam = { x: 500, y: 700, k: .5 };
+{
+    // 街道用固定的亂數產生，每次都一樣
+    let seed = 7; const rnd = () => (seed = seed * 16807 % 2147483647) / 2147483647;
+    const town = (cx, cy, r, turn) => { let small = "", big = ""; for (let i = -7; i <= 7; i++) for (const way of [0, 1]) {
+        const off = i * r / 7.500 + (rnd() - .5) * 8, half = Math.sqrt(Math.max(0, r * r - off * off)) * (.75 + rnd() * .25), a = turn + way * Math.PI / 2, c = Math.cos(a), s = Math.sin(a), bend = (rnd() - .5) * 26;
+        const at = (u, v) => `${(cx + u * c - v * s).toFixed(1)} ${(cy + u * s + v * c).toFixed(1)}`, d = `M${at(-half, off)}Q${at(0, off + bend)} ${at(half, off)}`; if (i % 3) small += d; else big += d; }
+        return `<path class="road" d="${small}"/><path class="road big" d="${big}"/><circle class="road big" cx="${cx}" cy="${cy}" r="${r * .5}"/>`; };
+    $("base").innerHTML = `<path class="park" d="M405 1035q22-14 38 2t-2 26q-24 10-34-4zM238 1140q30-12 46 8t-8 34q-30 6-40-12zM274 1112q18-8 30 4t-4 18q-22 4-28-6zM352 1228q16-8 26 4t-8 16q-18 0-20-10zM540 300q30-16 42 8t-14 40q-34 4-36-20zM440 340q50-30 80 0t-20 56q-60 6-66-22zM300 560q80-60 150 0t10 120q-120 40-170-20z"/>
+        ${town(410, 1130, 205, .18)}${town(615, 300, 130, -.25)}${town(765, 205, 46, .4)}
+        <path class="water" d="M880-6000V40c-10 60-50 90-62 130 10 40-30 60-34 90s-10 50-4 80c14 150-24 290 20 470s20 240-40 380-40 300-40 6000h7000V-6000z"/>
+        <path class="water" d="M380 7000c-20-5400-10-5640 6-5690 20-40 40-20 66-54 30-20 56-50 104-62 70 0 104 60 96 140s10 300 20 5666z"/>
+        <path style="fill:var(--land)" d="M412 1282q22-14 40 0t2 26q-26 10-40-2z"/>
+        <path class="river" d="M455 700C440 900 480 980 532 1012 548 1060 500 1110 484 1150S476 1210 470 1250M560 780C640 960 660 1080 610 1205M330 360C520 350 552 280 590 300 616 340 580 356 640 362S730 340 790 346"/>
+        <path class="road big" d="M410 1130C300 900 420 700 470 560S560 400 615 300 700 240 765 205M205 1130C60 1160-200 1100-600 1180M485 300C300 260 0 330-500 240M615 170C600-50 560-200 580-700"/>
+        <path class="rail" d="M422 1160C445 1000 380 800 470 640 540 500 600 420 650 292M650 292C700 270 720 230 764 190"/>`;
+}
+const AREAS = [["淺草", 492, 1018], ["新宿", 262, 1108], ["澀谷", 262, 1206], ["品川", 342, 1282], ["仙台", 634, 246], ["松島", 744, 168], ["福島", 480, 610], ["宇都宮", 380, 850]];
+$("pins").innerHTML = "";
+const toScreen = ({ x, y }) => { const w = $("map").clientWidth, h = $("map").clientHeight; return [w / 2 + (x - cam.x) * cam.k, h / 2 + (y - cam.y) * cam.k]; };
+function drawPins() {
+    if (["new", "trips"].includes(S.screen)) { $("pins").innerHTML = AREAS.map(([t, x, y]) => `<span class="area" data-x="${x}" data-y="${y}">${t}</span>`).join(""); return; }
+    const pin = (p, cls, inside, label, extra = "") => `<button class="pin ${cls}" data-x="${p.x}" data-y="${p.y}" ${extra} aria-label="${safe(label)}"><span>${inside}</span><b>${safe(p.label ?? p.name)}</b></button>`;
+    const S1 = S.screen, html = AREAS.map(([t, x, y]) => `<span class="area" data-x="${x}" data-y="${y}">${t}</span>`);
+    if (S.find.label && S1 === "plan") for (const p of found()) if (dayWith(p.id) < 0) html.push(pin(p, `found quiet ${S.chosen === p.id ? "on" : ""}`, icon(p.icon), p.name, act("choose", `data-id="${p.id}"`)));
+    S.days.forEach((day, i) => {
+        const dim = S1 === "leg" || S1 === "stay" ? true : S.day >= 0 && S.day !== i;
+        day.stops.forEach((id, k) => {
+            const lit = S1 === "leg" ? [S.leg.a, S.leg.b].includes(id) : S1 === "stay" ? (i === S.night && k === day.stops.length - 1) || (i === S.night + 1 && !k) : !dim;
+            html.push(pin(P[id], `${lit ? (S.day === i || S1 !== "plan" ? "" : "quiet") : "dim"} ${S.chosen === id ? "on" : ""}`, k + 1, `第 ${i + 1} 天第 ${k + 1} 站 ${P[id].name}`, `style="${color(i)}" ${act("choose", `data-id="${id}"`)}`));
+        });
+        if (S1 === "plan" && day.stay) html.push(pin(hotel(day.stay), `bed ${dim ? "dim" : "quiet"}`, icon("bed"), `住宿 ${hotel(day.stay).name}`, act("stay", `data-i="${i}"`)));
+    });
+    if (S1 === "stay") for (const h of stayOptions().list) html.push(pin({ ...h, label: `$${h.price.toLocaleString("en-US")}` }, `bed ${S.days[S.night].stay === h.id ? "on" : ""}`, icon("bed"), h.name, act("see", `data-id="${h.id}"`)));
+    $("pins").innerHTML = html.join("");
+    for (const el of $("pins").children) el.wide = el.querySelector("b")?.offsetWidth ?? 0;   // 沒有顯示名稱的是 0
+}
+actions.see = ({ id }) => document.querySelector(`[data-hotel="${id}"]`)?.scrollIntoView({ block: "center", behavior: calm.matches ? "auto" : "smooth" });
+const TRAIN = [[445, 1000], [380, 800], [470, 640], [540, 500], [600, 420]];   // 新幹線沿著鐵路畫
+function place() {
+    const w = $("map").clientWidth, h = $("map").clientHeight;
+    $("map").classList.toggle("tight", w < 700);   // 地圖很窄時，結果面板讓出下面一排給日期
+    $("base").setAttribute("transform", `translate(${w / 2 - cam.x * cam.k} ${h / 2 - cam.y * cam.k}) scale(${cam.k})`);
+    for (const el of $("pins").children) { const [x, y] = toScreen({ x: +el.dataset.x, y: +el.dataset.y }); el.style.transform = el.tagName === "SPAN" ? `translate(${x}px,${y}px) translate(-50%,-50%)` : `translate(${x - 14}px,${y - 14}px)`; el.at = [x, y]; }
+    placeNames(w);
+    if (["new", "trips"].includes(S.screen)) return $("lines").replaceChildren();
+    const at = (x, y) => toScreen({ x, y }).map((n) => n.toFixed(1)).join(" ");
+    $("lines").innerHTML = S.days.map((day, i) => day.stops.slice(1).map((id, k) => {
+        const a = P[day.stops[k]], b = P[id], leg = S.screen === "leg" ? S.leg.a === a.id && S.leg.b === b.id : S.screen === "stay" ? false : S.day < 0 || S.day === i, way = wayOf(a.id, b.id);
+        let d;
+        if (a.city !== b.city) { const mid = a.city === "t" ? TRAIN : [...TRAIN].reverse(), end = at(b.x, b.y); d = `M${at(a.x, a.y)}C${at(...mid[0])} ${at(...mid[1])} ${at(...mid[2])}S${at(...mid[4])} ${end}`; }
+        else d = `M${at(a.x, a.y)}Q${at((a.x + b.x) / 2 - (b.y - a.y) * .12, (a.y + b.y) / 2 + (b.x - a.x) * .12)} ${at(b.x, b.y)}`;
+        const wide = leg ? (S.day === i || S.screen === "leg" ? 6 : 4) : 2.5;
+        return `<path d="${d}" fill="none" stroke="var(--panel)" stroke-width="${wide + 4}" stroke-linecap="round" opacity="${leg ? .9 : 0}"/><path d="${d}" fill="none" stroke="var(--d${i % 6})" stroke-width="${wide}" stroke-linecap="round" ${way.id === "walk" ? `stroke-dasharray="1 ${wide * 2}"` : ""} opacity="${leg ? 1 : .35}"/>`;
+    }).join("")).join("");
+}
+/** 名稱先放編號右邊，會碰到別的編號或名稱就改放左邊，都放不下就先收起來。點過的那個最優先，一定顯示。 */
+function placeNames(w) {
+    const pins = [...$("pins").querySelectorAll(".pin")], hit = (a, b) => a[0] < b[2] && b[0] < a[2] && a[1] < b[3] && b[1] < a[3], taken = [];
+    const dots = pins.filter((el) => !el.classList.contains("dim")).map((el) => ({ el, box: [el.at[0] - 15, el.at[1] - 15, el.at[0] + 15, el.at[1] + 15] }));
+    for (const el of pins.filter((el) => el.wide).sort((a, b) => b.classList.contains("on") - a.classList.contains("on"))) {
+        const [x, y] = el.at, sides = [[x + 18, y - 12, x + 18 + el.wide, y + 12], [x - 18 - el.wide, y - 12, x - 18, y + 12]];
+        const free = sides.findIndex((box) => box[0] >= 0 && box[2] <= w && !taken.some((t) => hit(box, t)) && !dots.some((d) => d.el !== el && hit(box, d.box)));
+        const keep = free < 0 && el.classList.contains("on");
+        el.classList.toggle("left", free === 1);
+        el.classList.toggle("tuck", free < 0 && !keep);
+        if (free >= 0 || keep) taken.push(sides[Math.max(0, free)]);
+    }
+}
+let flight = 0;
+function fly(to, quick) {
+    cancelAnimationFrame(flight);
+    if (quick || calm.matches || !$("map").clientWidth) { Object.assign(cam, to); return place(); }
+    const from = { ...cam }, begin = performance.now();
+    const step = (now) => { const t = Math.min(1, Math.max(0, (now - begin) / 380)), e = 1 - (1 - t) ** 3; cam.k = from.k * (to.k / from.k) ** e; cam.x = from.x + (to.x - from.x) * e; cam.y = from.y + (to.y - from.y) * e; place(); if (t < 1) flight = requestAnimationFrame(step); };
+    flight = requestAnimationFrame(step);
+}
+/** 沒有被搜尋列、結果和下方面板蓋住的範圍 [左, 上, 右, 下]。 */
+function room() {
+    const w = $("map").clientWidth, h = $("map").clientHeight, small = phone.matches, tools = $("tools").hidden ? 0 : $("tools").offsetHeight + 12;
+    return [small ? 0 : 0, tools, $("results").hidden ? w : w - 340, small ? h - sheetPx() - 24 : h - 36];
+}
+function points() {
+    if (["new", "trips"].includes(S.screen)) return [{ x: 250, y: 160 }, { x: 800, y: 1290 }];
+    if (S.screen === "leg") return [P[S.leg.a], P[S.leg.b]];
+    if (S.screen === "stay") { const o = stayOptions(), city = o.list[0]?.city; return [o.from, o.to, ...o.list].filter((p) => p && p.city === city); }
+    if (S.find.open && S.find.label && found().length) return found();
+    const list = (S.day < 0 ? S.days : [S.days[S.day]]).flatMap((d) => d.stops.map((id) => P[id]));
+    return list.length ? list : [{ x: 250, y: 160 }, { x: 800, y: 1290 }];
+}
+function fitMap(quick) {
+    const list = points(), [l, t, r, b] = room(), xs = list.map((p) => p.x), ys = list.map((p) => p.y), x0 = Math.min(...xs), x1 = Math.max(...xs), y0 = Math.min(...ys), y1 = Math.max(...ys);
+    const small = phone.matches, padX = small ? 44 : 90, padY = small ? 24 : 54, name = S.day >= 0 || S.screen !== "plan" ? (small ? 74 : 60) : 0;
+    const k = Math.max(.08, Math.min(small ? 3.2 : 5, Math.max(40, r - l - padX * 2 - name) / Math.max(1, x1 - x0), Math.max(40, b - t - padY * 2) / Math.max(1, y1 - y0)));
+    const w = $("map").clientWidth, h = $("map").clientHeight;
+    fly({ k, x: (x0 + x1) / 2 + (w / 2 - (l + r - name) / 2) / k, y: (y0 + y1) / 2 + (h / 2 - (t + b) / 2) / k }, quick);
+}
+function lookAt(p) { const [l, t, r, b] = room(), k = Math.max(cam.k, 1.6); S.moved = true; fly({ k, x: p.x + ($("map").clientWidth / 2 - (l + r) / 2) / k, y: p.y + ($("map").clientHeight / 2 - (t + b) / 2) / k }); }
+function seen() { const [l, t, r, b] = room(), w = $("map").clientWidth, h = $("map").clientHeight; return [cam.x + (l - w / 2) / cam.k, cam.y + (t - h / 2) / cam.k, cam.x + (r - w / 2) / cam.k, cam.y + (b - h / 2) / cam.k]; }
+function zoom(by, x = $("map").clientWidth / 2, y = $("map").clientHeight / 2) {
+    const k = Math.max(.08, Math.min(12, cam.k * by)), dx = x - $("map").clientWidth / 2, dy = y - $("map").clientHeight / 2;
+    cancelAnimationFrame(flight); S.moved = true;
+    cam.x += dx / cam.k - dx / k; cam.y += dy / cam.k - dy / k; cam.k = k; place();
+}
+document.querySelectorAll("[data-zoom]").forEach((b) => b.addEventListener("click", () => zoom(+b.dataset.zoom)));
+$("map").addEventListener("wheel", (event) => { if (event.target.closest("#results, #tools, #corner")) return; event.preventDefault(); const r = $("map").getBoundingClientRect(); zoom(Math.exp(-event.deltaY * .0016), event.clientX - r.left, event.clientY - r.top); }, { passive: false });
+{
+    const hands = new Map();
+    $("stage").addEventListener("pointerdown", (event) => { hands.set(event.pointerId, [event.clientX, event.clientY]); $("stage").setPointerCapture(event.pointerId); cancelAnimationFrame(flight); });
+    $("stage").addEventListener("pointermove", (event) => {
+        const old = hands.get(event.pointerId); if (!old) return;
+        const now = [event.clientX, event.clientY], other = [...hands].find(([id]) => id !== event.pointerId)?.[1], r = $("map").getBoundingClientRect();
+        hands.set(event.pointerId, now); S.moved = true;
+        const share = other ? 2 : 1;
+        cam.x -= (now[0] - old[0]) / cam.k / share; cam.y -= (now[1] - old[1]) / cam.k / share;
+        if (other) zoom(Math.hypot(now[0] - other[0], now[1] - other[1]) / Math.max(1, Math.hypot(old[0] - other[0], old[1] - other[1])), (now[0] + other[0]) / 2 - r.left, (now[1] + other[1]) / 2 - r.top); else place();
+    });
+    for (const type of ["pointerup", "pointercancel"]) $("stage").addEventListener(type, (event) => hands.delete(event.pointerId));
+}
+let wasSmall = phone.matches;
+new ResizeObserver(() => { if ($("app").hidden) return; if (wasSmall !== phone.matches) { wasSmall = phone.matches; return render({ fit: true }); } sizeSheet(); moreCats(); if (S.moved) place(); else fitMap(true); }).observe($("app"));
+night.addEventListener("change", () => render());
+
+// ========== Demo：跳到畫面、全部畫面、樣式規格 ==========
+const SCREENS = {
+    new: ["新增旅行", "地點、日期、移動方式和步調一次填完。電腦版右邊先給地圖，知道大概的範圍。", () => go("new")],
+    places: ["挑景點", "選分類或搜尋。電腦版的結果靠右，路線會讓到左邊；手機的結果出現在下方面板。按「加入」選哪一天。", () => search({ cat: "推薦景點" })],
+    plan: ["每天行程", "每天一直欄，排法和現在相同。手機一次看一天，左右滑換天，地圖留在上方。", () => go("plan")],
+    map: ["地圖", "選某一天，當天的路線變粗並顯示名稱，其他天變淡。手機把面板拉低，就是大地圖。", () => { S.sheet = "peek"; actions.day({ i: 0 }); }],
+    leg: ["怎麼過去", "按兩站中間的交通時間打開。每種方式都直接寫出幾點到、多少錢。", () => actions.leg({ a: "skytree", b: "ueno" })],
+    stay: ["選住宿", "每一晚分開選。每間都寫出從當天最後一站過來、隔天到第一站各要多久。", () => { S.night = 0; go("stay"); }]
+};
+function show(name) {
+    S.find = { ...S.find, label: "", cat: "", text: "", open: false, bounds: null }; $("q").value = "";
+    Object.assign(S, { day: -1, chosen: "", moved: false, sheet: "half", folded: false, leg: null, screen: "plan" });
+    SCREENS[name][2]();
+}
+$("jump").innerHTML = `<option value="">跳到畫面…</option>${Object.entries(SCREENS).map(([id, [t]]) => `<option value="${id}">${t}</option>`).join("")}`;
+$("jump").addEventListener("change", ({ target }) => { if (!target.value) return; view("app"); show(target.value); target.value = ""; });
+let boardTheme = "dark";
+function board() {
+    const url = (id) => `${location.pathname}?bare=1&screen=${id}&theme=${boardTheme}`;
+    $("board").innerHTML = `<h1>全部畫面</h1><p>每個畫面都有手機（393 × 760）和電腦（1280 × 800）。這些都是真的頁面，可以直接在框裡操作。</p><div class="seg" role="group" aria-label="外觀">${[["dark", "深色"], ["light", "淺色"]].map(([v, t]) => `<button data-board="${v}" aria-pressed="${boardTheme === v}">${t}</button>`).join("")}</div>
+        ${Object.entries(SCREENS).map(([id, [title, text]]) => `<section class="shot"><h2>${title}</h2><p>${text}</p><div class="pair">${[["手機", 393, 760, 300], ["電腦", 1280, 800, 930]].map(([t, w, h, wide]) => `<figure><figcaption>${t}　${w} × ${h}</figcaption><div class="win" data-w="${w}" data-h="${h}" data-wide="${wide}"><iframe src="${url(id)}" width="${w}" height="${h}" loading="lazy" title="${title}，${t}版"></iframe></div></figure>`).join("")}</div></section>`).join("")}`;
+    scaleBoard();
+}
+function scaleBoard() { const all = $("board").clientWidth - 32; for (const win of document.querySelectorAll(".win")) { const { w, h, wide } = win.dataset, k = Math.min(+wide, all) / w; win.style.width = `${w * k}px`; win.style.height = `${h * k}px`; win.firstChild.style.transform = `scale(${k})`; } }
+addEventListener("resize", () => { if (!$("board").hidden) scaleBoard(); });
+$("board").addEventListener("click", ({ target }) => { if (target.dataset.board) { boardTheme = target.dataset.board; board(); } });
+function spec() {
+    const COLORS = [["bg", "頁面底色"], ["panel", "面板"], ["raised", "次要按鈕、選取"], ["line", "分隔線"], ["text", "文字"], ["muted", "次要文字"], ["ink", "主要按鈕"], ["on-ink", "主要按鈕的字"], ["focus", "鍵盤焦點"], ["d0", "第 1 天"], ["d1", "第 2 天"], ["d2", "第 3 天"], ["d3", "第 4 天"], ["d4", "第 5 天"], ["d5", "第 6 天"], ["on-day", "日期色上的字"]];
+    const css = getComputedStyle(document.documentElement), get = (n) => css.getPropertyValue(n).trim();
+    const table = (head, rows) => `<div style="overflow-x:auto"><table><tr>${head.map((h) => `<th>${h}</th>`).join("")}</tr>${rows.map((r) => `<tr>${r.map((c) => `<td>${c}</td>`).join("")}</tr>`).join("")}</table></div>`;
+    $("spec").innerHTML = `<h1>樣式規格</h1><p>原則：彩色只用來表示「第幾天」。按鈕、選取和搜尋結果都用墨色，地圖上的路線才不會和操作搶眼。</p>
+        <section class="spec"><h2>顏色與按鈕</h2><div class="themes">${[["light", "淺色"], ["dark", "深色"]].map(([v, t]) => `<div data-theme="${v}"><h3>${t}</h3><ul class="sw">${COLORS.map(([n, name]) => `<li><i style="background:var(--${n})"></i><span>${name}<code data-hex="--${n}">--${n}</code></span></li>`).join("")}</ul>
+            <div class="show"><span class="btn main">主要</span><span class="btn soft">次要</span><span class="btn line">外框</span><span class="btn">文字</span><span class="btn icon float">${icon("layers-i")}</span></div><div class="show"><span class="chip">分類</span><span class="chip" aria-pressed="true">選取的分類</span>${[0, 1, 2].map((i) => `<span class="dot" style="${color(i)}">${i + 1}</span>`).join("")}</div></div>`).join("")}</div></section>
+        <section class="spec"><h2>按鈕怎麼用</h2>${table(["樣式", "用在", "規則"], [["主要", "建立旅行、住這裡、用電車過去", "面板底部的動作只放一個；清單可以每列一個"], ["次要", "住宿、加入、更多", "底色比面板深一階"], ["外框", "搜尋這一帶、已選的住宿", "1px 外框"], ["文字", "清除、對調", "沒有底色，仍保留完整的點擊範圍"], ["浮動", "圖層、分類箭頭、收起的結果", "放在地圖上，要有陰影"]])}</section>
+        <section class="spec"><h2>字級</h2>${table(["用途", "手機", "電腦", "粗細"], [["旅行名稱", "20", "26", "700"], ["日期、交通時間", "18", "20", "700"], ["景點名稱、輸入框", "16", "16", "600／400"], ["內文、按鈕", "15", "15", "400／600"], ["次要說明", "13", "13", "400"]])}<p class="muted small" style="margin-top:8px">字型用系統內建。輸入框不能小於 16px，否則 iPhone 點進去會自動放大。時間使用等寬數字。</p></section>
+        <section class="spec"><h2>間距、圓角、高度</h2>${table(["項目", "數值", "用在"], [["間距", "4、8、12、16、24、32", "元件內 8，面板邊緣手機 16、電腦 24"], ["圓角", "8／12／18", "縮圖／按鈕與輸入框／面板"], ["點擊高度", "手機 44、電腦 40", "日期列和分段按鈕的內部可少 4 到 6"], ["每日直欄", "最窄 306", "手機一欄是螢幕寬減 48，露出下一天的邊"]])}</section>`;
+    for (const el of $("spec").querySelectorAll("[data-hex]")) el.textContent = `${el.dataset.hex} ${getComputedStyle(el.closest("[data-theme]")).getPropertyValue(el.dataset.hex).trim()}`;
+}
+function view(name) {
+    $("app").hidden = name !== "app"; $("board").hidden = name !== "board"; $("spec").hidden = name !== "spec";
+    $("app").style.display = name === "app" ? "" : "none";
+    document.querySelectorAll("[data-view]").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.view === name)));
+    $("toast").hidden = true; closeMenu();
+    if (name === "board") board(); else $("board").replaceChildren();
+    if (name === "spec") spec();
+    if (name === "app") render({ fit: !S.moved });
+    scrollTo(0, 0);
+}
+$("demo").addEventListener("click", ({ target }) => { if (target.dataset.view) view(target.dataset.view); });
+document.body.classList.toggle("bare", query.has("bare"));
+if (["light", "dark"].includes(query.get("theme"))) S.theme = query.get("theme");
+render();
+view(["board", "spec"].includes(query.get("view")) ? query.get("view") : "app");
+show(Object.hasOwn(SCREENS, query.get("screen") ?? "") ? query.get("screen") : "plan");
+</script>
+</body>
+</html>
