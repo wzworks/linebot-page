@@ -62,14 +62,16 @@ const GMap = (function () {
     else { const pr = m.getProjection && m.getProjection(), c = m.getCenter && m.getCenter(); if (pr && c) TripMap.look(box, (x, y) => m.panBy(x, y), p => { const k = Math.pow(2, m.getZoom()), a = pr.fromLatLngToPoint(new google.maps.LatLng(p.lat, p.lng)), b = pr.fromLatLngToPoint(c); return { x: (a.x - b.x) * k + box.clientWidth / 2, y: (a.y - b.y) * k + box.clientHeight / 2 }; }); }
     TripMap.label(box, box._gtags || []);
   }
-  /** Google 的景點介紹卡：直式，大照片在最上面，按照片可以放大看其他張。每載入一次算一次 Places UI Kit Query，顯示幾個欄位都一樣（Advanced 開頭的元件比較貴，不要用）。這張卡片的內容程式讀不到，只能顯示 */
+  /** Google 的景點介紹：先用完整版（可能有好幾張照片，還有地址、營業時間、評論），讀不到再改用只有一張照片的精簡版。
+      兩種都是每載入一次算一次 Places UI Kit Query，顯示幾個欄位都一樣。Advanced 開頭的元件比較貴，不要用。內容程式讀不到，只能顯示。 */
   function card(id) {
-    const e = document.createElement('div'); e.className = 'gcard';
-    google.maps.importLibrary('places').then(() => {
-      e.innerHTML = '<gmp-place-details-compact orientation="vertical"><gmp-place-details-place-request></gmp-place-details-place-request><gmp-place-content-config><gmp-place-media lightbox-preferred></gmp-place-media><gmp-place-rating></gmp-place-rating><gmp-place-type></gmp-place-type><gmp-place-price></gmp-place-price><gmp-place-open-now-status></gmp-place-open-now-status><gmp-place-attribution></gmp-place-attribution></gmp-place-content-config></gmp-place-details-compact>';
-      e.querySelector('gmp-place-details-place-request').place = id;
-      e.firstChild.addEventListener('gmp-error', () => { e.textContent = 'Google 的介紹現在讀不到，還是可以加入行程。'; });
-    }).catch(() => { e.textContent = 'Google 的介紹現在讀不到，還是可以加入行程。'; });
+    const e = document.createElement('div'), sorry = () => { e.textContent = 'Google 的介紹現在讀不到，還是可以加入行程。'; }; e.className = 'gcard';
+    const make = (tag, attr, l, bad) => {
+      e.innerHTML = `<${tag}${attr}><gmp-place-details-place-request></gmp-place-details-place-request><gmp-place-content-config><gmp-place-media lightbox-preferred></gmp-place-media>${l.map(k => `<gmp-place-${k}></gmp-place-${k}>`).join('')}<gmp-place-attribution></gmp-place-attribution></gmp-place-content-config></${tag}>`;
+      e.querySelector('gmp-place-details-place-request').place = id; e.firstChild.addEventListener('gmp-error', bad, { once: true });
+    };
+    google.maps.importLibrary('places').then(() => make('gmp-place-details', '', ['rating', 'type', 'price', 'address', 'opening-hours', 'phone-number', 'website', 'summary', 'type-specific-highlights', 'reviews'],
+      () => make('gmp-place-details-compact', ' orientation="vertical"', ['rating', 'type', 'price', 'open-now-status'], sorry))).catch(sorry);
     return e;
   }
   /** Google 的搜尋結果清單（名稱、評分、照片）。清單的內容讀不到，只拿得到編號和位置，用來畫點 */
