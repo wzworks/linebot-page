@@ -48,7 +48,7 @@ const GMap = (function () {
       x.more.forEach(p => { const on = p.place_id === o.spot, b = pin('spot' + (on ? ' on' : ''), '', '推薦景點，' + p.name, p, '', () => box._want[1].tapMore(p), on ? 5 : 1); b.title = p.name; if (on) tag(b, p.name); });
       x.pins.forEach(p => { const on = p.s.stop_id === o.sel, b = pin('pin' + (on ? ' on' : ''), p.no, `第 ${p.day + 1} 天第 ${p.no} 個，${p.s.name}`, p.s, color(p.day), () => box._want[1].tap(p.s, p.day), on ? 6 : 3); if (on) tag(b, p.s.name); });
       (o.hits || []).forEach(p => { const on = !!o.hit && o.hit.lat === p.lat && o.hit.lng === p.lng, b = pin('spot hit' + (on ? ' on' : ''), '', '找到的地點' + (p.name ? '，' + p.name : ''), p, '', () => box._want[1].tapHit(p), on ? 8 : 7); if (on && p.name) tag(b, p.name); });
-      if (x.home) pin('pin home', '住', '住宿：' + x.home.name, x.home, '#1E3340', null, 2);
+      x.homes.forEach(h => pin('pin home', '住', '住宿：' + h.name, h, '#1E3340', null, 2));
       const k = o.show + '|' + x.pins.map(p => p.s.stop_id).sort().join() + '|' + !!o.free;
       if (o.hitNo) { box._gfit = k; if (box._ghit !== o.hitNo) { box._ghit = o.hitNo; const b = new google.maps.LatLngBounds(); o.hits.forEach(p => b.extend({ lat: p.lat, lng: p.lng })); if (o.hits.length < 2) { m.setCenter({ lat: o.hits[0].lat, lng: o.hits[0].lng }); m.setZoom(16); } else m.fitBounds(b, { top: (o.pad || { top: 40 }).top, bottom: o.pad ? Math.round(box.clientHeight * .42) : 40, left: 40, right: 56 }); } }
       else if (box._gfit !== k) { box._gfit = k; const [[w, s], [e, n]] = bounds(x); if (w === e && s === n) { m.setCenter({ lat: s, lng: w }); m.setZoom(15); } else m.fitBounds({ west: w, south: s, east: e, north: n }, o.pad || { top: 46, bottom: 46, left: 60, right: 64 }); }

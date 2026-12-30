@@ -57,10 +57,12 @@ var Plan = (function () {
     return hasPos(a) && hasPos(b) && legs && legs[legKey(a, b, e.mode)] || e;
   }
 
+  /** 早上從哪裡出發：前一晚的住宿（day.wake），沒有就用當天的 */
+  function wake(day) { return hasPos(day.wake) ? day.wake : day.stay; }
   function isMove(s) { return !!s && s.kind === 'move'; }
   /** 一天裡實際走的每一段 [從, 到, 換城市那一站]。地圖和查時間都用這個。 */
   function path(day) {
-    var out = [], cur = hasPos(day.stay) && !isMove(day.stops[0]) ? day.stay : null, go = function (a, b, m) { if (a && km(a, b) > 0.01) out.push([a, b, m]); };
+    var out = [], cur = hasPos(wake(day)) && !isMove(day.stops[0]) ? wake(day) : null, go = function (a, b, m) { if (a && km(a, b) > 0.01) out.push([a, b, m]); };
     day.stops.forEach(function (s) { if (isMove(s)) { go(cur, s.from); go(s.from, s.to, s); cur = s.to; } else if (hasPos(s)) { go(cur, s); cur = s; } });
     if (cur && hasPos(day.stay) && day.stops.length) go(cur, day.stay);
     return out;
@@ -82,7 +84,10 @@ var Plan = (function () {
     });
   }
 
-  function plain(g) { var r = { mode: g.mode, minutes: g.minutes, estimated: !!g.estimated }; if (g.own) { r.own = true; r.note = g.note || ''; } return r; }
+  /** 是真的地點，但不知道在哪裡（午餐、晚餐這種空格不算） */
+  function blind(s) { return !!s && !isMove(s) && !hasPos(s) && s.confidence !== 'open'; }
+  function unknown(m) { return { mode: modes(m).filter(function (k) { return k !== 'walk'; })[0] || 'walk', minutes: 20, estimated: true, unknown: true }; }
+  function plain(g) { var r = { mode: g.mode, minutes: g.minutes, estimated: !!g.estimated }; if (g.unknown) r.unknown = true; if (g.own) { r.own = true; r.note = g.note || ''; } return r; }
   /** 從出發時間往後重算一整天。會改 day 裡的 start、end、next、warn。 */
   /** 估計日落時間（分鐘）。沒算夏令時間，那種地方會偏早，比較安全。 */
   function sunset(date, p) {
@@ -94,7 +99,7 @@ var Plan = (function () {
   }
 
   function reflow(day, transport, legs) {
-    var t = toMin(day.depart), until = toMin(day.until), prev = null, pos = hasPos(day.stay) ? day.stay : null, over = false;
+    var t = toMin(day.depart), until = toMin(day.until), prev = null, pos = hasPos(wake(day)) ? wake(day) : null, over = false;
     transport = dayModes(day, transport); day.use = transport;
     day.first = null; day.walk = 0;
     day.stops.forEach(function (s) {
@@ -105,10 +110,10 @@ var Plan = (function () {
       if (real) { s.minutes = up5(real.minutes); s.estimated = false; }
       if (move) s.reason = say(s);
       if ((prev || pos) && !(move && !prev)) { // 一早就出發換城市，不用從新的住宿算起
-        g = leg(pos, move ? s.from : s, transport, legs);
+        g = blind(prev) || blind(s) ? unknown(transport) : leg(pos, move ? s.from : s, transport, legs);
         g = plain(g);
         t += g.minutes;
-        day.walk += g.mode === 'walk' ? g.minutes : g.mode === 'transit' ? TO_STATION : 0;
+        day.walk += g.unknown ? 0 : g.mode === 'walk' ? g.minutes : g.mode === 'transit' ? TO_STATION : 0;
         if (prev) prev.next = g; else day.first = g;
       }
       t = up5(t);
@@ -143,7 +148,7 @@ var Plan = (function () {
     });
     day.over = over && day.stops.length ? t - until : 0;
     day.back = null;
-    if (hasPos(day.stay) && prev) { var b = leg(pos, day.stay, transport, legs); day.walk += b.mode === 'walk' ? b.minutes : b.mode === 'transit' ? TO_STATION : 0; day.back = plain(b); }
+    if (hasPos(day.stay) && prev) { var b = blind(prev) ? unknown(transport) : leg(pos, day.stay, transport, legs); day.walk += b.unknown ? 0 : b.mode === 'walk' ? b.minutes : b.mode === 'transit' ? TO_STATION : 0; day.back = plain(b); }
     return day;
   }
 
@@ -226,7 +231,7 @@ var Plan = (function () {
     if (!o.auto) rest = rest.filter(function (p) { var r = room.slice().sort(function (a, b) { return b.free - a.free; })[0]; if (cost(p) > r.free) return true; r.free -= cost(p); r.list.push(p); return false; });
     room.forEach(function (r) {
       var d = r.day;
-      arrange(d, order(r.list, hasPos(d.stay) ? d.stay : (d.stops.filter(isMove)[0] || {}).to).map(function (p) { return toStop(p, id()); }), o, id);
+      arrange(d, order(r.list, hasPos(wake(d)) ? wake(d) : (d.stops.filter(isMove)[0] || {}).to).map(function (p) { return toStop(p, id()); }), o, id);
       // 真的排不進去就拿掉最後面的景點，直到回到時間內
       var rank = function (s) { return (liked(s) ? 0 : 1000) + places.findIndex(function (p) { return p.place_id === s.place_id; }); };
       var fine = function () { return !(d.over > 0) && !(o.auto && d.stops.some(function (s) { return s.place_id && s.warn.length; })); };
@@ -305,6 +310,6 @@ var Plan = (function () {
       d.stops.splice(at, 0, s);
     });
   }
-  return { isMove: isMove, path: path, link: link, say: say, PACE: PACE, KINDS: KINDS, STYLES: STYLES, MODE: MODE, toMin: toMin, toHM: toHM, km: km, hasPos: hasPos, estimate: estimate, modes: modes, dayModes: dayModes, legKey: legKey, sunset: sunset, reflow: reflow, order: order, arrange: arrange, smoother: smoother, pick: pick, build: build, toStop: toStop, center: center };
+  return { blind: blind, wake: wake, isMove: isMove, path: path, link: link, say: say, PACE: PACE, KINDS: KINDS, STYLES: STYLES, MODE: MODE, toMin: toMin, toHM: toHM, km: km, hasPos: hasPos, estimate: estimate, modes: modes, dayModes: dayModes, legKey: legKey, sunset: sunset, reflow: reflow, order: order, arrange: arrange, smoother: smoother, pick: pick, build: build, toStop: toStop, center: center };
 })();
 if (typeof module !== 'undefined') module.exports = Plan;

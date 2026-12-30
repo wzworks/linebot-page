@@ -21,12 +21,12 @@ const TripMap = (function () {
   }
   /** 要畫的東西：每天的點（含住宿）和每一段路 */
   function shape(days, legs, show) {
-    const pins = [], roads = []; let home = null;
+    const pins = [], roads = [], homes = [];
     days.forEach((d, n) => {
       if (!show.includes(n)) return;
       const l = d.stops.filter(Plan.hasPos), stay = Plan.hasPos(d.stay) ? d.stay : null;
       l.forEach((s, i) => pins.push({ s: s, day: n, no: i + 1 }));
-      if (stay && l.length) home = stay;
+      if (l.length) [d.wake, stay].forEach(x => { if (Plan.hasPos(x) && !homes.some(h => h.lat === x.lat && h.lng === x.lng)) homes.push(x); });
       if (l.length || d.stops.some(Plan.isMove)) Plan.path(d).forEach(([a, b, hop]) => {
         const own = (legs || {})[Plan.legKey(a, b, 'own')], mode = hop ? hop.mode : own ? own.mode : Plan.estimate(a, b, d.use || 'transit').mode, real = (legs || {})[Plan.legKey(a, b, mode)];
         let line = [[a.lng, a.lat], [b.lng, b.lat]];
@@ -34,9 +34,9 @@ const TripMap = (function () {
         roads.push({ type: 'Feature', properties: { c: color(n), ride: mode === 'transit' ? 1 : 0 }, geometry: { type: 'LineString', coordinates: line } });
       });
     });
-    return { more: [], pins: pins, roads: roads, home: home };
+    return { more: [], pins: pins, roads: roads, homes: homes };
   }
-  function bounds(x) { const l = x.pins.map(p => [p.s.lng, p.s.lat]).concat(x.home ? [[x.home.lng, x.home.lat]] : []); return [[Math.min(...l.map(p => p[0])), Math.min(...l.map(p => p[1]))], [Math.max(...l.map(p => p[0])), Math.max(...l.map(p => p[1]))]]; }
+  function bounds(x) { const l = x.pins.map(p => [p.s.lng, p.s.lat]).concat(x.homes.map(h => [h.lng, h.lat])); return [[Math.min(...l.map(p => p[0])), Math.min(...l.map(p => p[1]))], [Math.max(...l.map(p => p[0])), Math.max(...l.map(p => p[1]))]]; }
 
   function sketch(box, x, sel, tap) {
     const W = box.clientWidth || 390, H = box.clientHeight || 300, NS = 'http://www.w3.org/2000/svg', [[x0, y0], [x1, y1]] = bounds(x), k = Math.cos(y0 * Math.PI / 180);
@@ -128,7 +128,7 @@ const TripMap = (function () {
       if (on) { const t = document.createElement('span'); t.textContent = p.name.slice(0, 12); b.append(t); }
       box._more.push(new maplibregl.Marker({ element: b }).setLngLat([p.lng, p.lat]).addTo(m));
     });
-    if (x.home) box._pins.push(pin('home', '住', '住宿：' + x.home.name, x.home, '#1E3340'));
+    x.homes.forEach(h => box._pins.push(pin('home', '住', '住宿：' + h.name, h, '#1E3340')));
     const key = o.show + '|' + x.pins.map(p => p.s.stop_id).sort().join() + '|' + !!o.free;
     if (o.hitNo) { box._fit = key; if (box._hit !== o.hitNo) { box._hit = o.hitNo; const a = o.hits.map(p => p.lng), b = o.hits.map(p => p.lat); m.resize(); m.fitBounds([[Math.min(...a), Math.min(...b)], [Math.max(...a), Math.max(...b)]], { padding: { top: (o.pad || { top: 40 }).top, bottom: o.pad ? Math.round(box.clientHeight * .42) : 40, left: 40, right: 56 }, maxZoom: 16, duration: 0 }); } }
     else if (box._fit !== key) { box._fit = key; m.resize(); m.fitBounds(bounds(x), { padding: o.pad || { top: 46, bottom: 46, left: 60, right: 64 }, maxZoom: 15, duration: 0 }); }
