@@ -304,17 +304,48 @@
   }
 
   /* ---- 每天行程 ---- */
-  function move(g, a, b) {
+  function move(g, a, b, d, at) {
     if (!g) return null;
     const ok = Plan.hasPos(a) && Plan.hasPos(b) && Plan.km(a, b) > .01, text = [`${Plan.MODE[g.mode]} ${g.estimated ? '約 ' : ''}${g.minutes} 分${g.gap ? '・空檔 ' + long(g.gap) : ''}`, g.note && h('b', {}, g.note)];
-    return h('div', { class: 'move' }, ok ? h('button', { type: 'button', class: 'leg', 'aria-label': `修改到${b.name}的交通`, onclick: () => ride(g, a, b) }, text) : h('span', { style: 'grid-column:3' }, text));
+    return h('div', { class: 'move' }, ok ? h('button', { type: 'button', class: 'leg', 'aria-label': `修改到${b.name}的交通`, onclick: () => ride(g, a, b, d, at) }, text) : h('span', { style: 'grid-column:3' }, text));
   }
-  /** 看 Google 地圖的班次，再自己記下來 */
-  function ride(g, a, b) {
+  /** Google 的路線服務不含日本。韓國、海參崴和台灣不算在內。 */
+  const inJapan = p => (p.lat > 30 && p.lat < 45.7 && p.lng > 129.55 && p.lng < 146.2 && !(p.lat > 37 && p.lng < 131.5) && !(p.lat > 41 && p.lng < 139)) || (p.lat > 32 && p.lat < 34.75 && p.lng > 128.3 && p.lng <= 129.55) || (p.lat > 24 && p.lat <= 30 && p.lng > 122.8 && p.lng < 143);
+  const clock = (d, tz) => { const o = { hour: '2-digit', minute: '2-digit' }; try { return new Intl.DateTimeFormat('en-GB', Object.assign({ timeZone: tz || undefined }, o)).format(d); } catch (e) { return new Intl.DateTimeFormat('en-GB', o).format(d); } };
+  /** 當地的日期和時間 → 真正的時刻 */
+  function instant(date, hm, tz) {
+    const [H, M] = String(hm || '09:00').split(':').map(Number), want = Date.parse(date + 'T00:00:00Z') + (H * 60 + M) * 6e4; let t = want;
+    const local = x => { const o = {}; new Intl.DateTimeFormat('en-US', { timeZone: tz || undefined, hourCycle: 'h23', year: 'numeric', month: 'numeric', day: 'numeric', hour: 'numeric', minute: 'numeric' }).formatToParts(new Date(x)).forEach(p => { o[p.type] = +p.value; }); return Date.UTC(o.year, o.month - 1, o.day, o.hour, o.minute); };
+    try { for (let i = 0; i < 2; i++) t += want - local(t); } catch (e) { return new Date(`${date}T${hm}:00`); }
+    return new Date(t);
+  }
+  /** Google 只查得到 100 天內。太遠或已經過去的日期，改看最近同一個星期幾。 */
+  function runDay(d) {
+    const day = 864e5, now = Math.floor(Date.now() / day) * day, n = Math.round((Date.parse(d + 'T00:00:00Z') - now) / day);
+    if (n >= 0 && n <= 97) return { date: d, near: false };
+    return { date: new Date(now + ((n % 7 + 7) % 7 || 7) * day).toISOString().slice(0, 10), near: true };
+  }
+  /** 直接列出班次。Google 規定只能顯示，不能存進行程，也不能和別家的地圖一起用。 */
+  function runs(a, b, d, at) {
+    if (!d || !GMap.ok()) return null;
+    const say = t => h('p', { class: 'mut sm', style: 'margin-top:12px' }, t);
+    if (inJapan(a) || inJapan(b)) return say('Google 不讓其他網站直接列出日本的班次。請按上面的按鈕看，起點和終點都帶好了。');
+    if (!useG()) return say('把地圖切換到 Google，這裡就會直接列出班次。');
+    const tz = S.trip.timezone, on = runDay(d.date), box = h('div', { class: 'runs', 'aria-live': 'polite' }, say('正在查班次'));
+    const mins = ms => Math.max(1, Math.round(ms / 6e4)), step = s => s.walk ? h('li', { class: 'mut' }, `走路 ${mins(s.walk)} 分`) : h('li', {}, h('b', {}, `${s.t1 ? clock(s.t1, tz) + ' ' : ''}${s.line || s.kind}`), s.full && s.full !== s.line && ` ${s.full}`, s.to && `，往${s.to}`, h('br'), h('span', { class: 'mut' }, `${s.a} 到 ${s.b}${s.t2 ? '，' + clock(s.t2, tz) + ' 到' : ''}${s.t1 && s.t2 ? `，搭 ${mins(s.t2 - s.t1)} 分` : ''}`));
+    GMap.rides(a, b, instant(on.date, at, tz)).then(all => {
+      const l = all.slice(0, 4); if (!l.length) { box.replaceChildren(say('這段查不到班次，請按上面的按鈕看。')); return; }
+      const who = [...new Set(l.flatMap(x => x.steps.map(s => s.who)).filter(Boolean))];
+      box.replaceChildren(h('p', { class: 'sm' }, on.near ? `這個日期 Google 查不到，先列出 ${md(on.date)} ${at} 之後的班次當參考。` : `${md(on.date)} ${at} 之後的班次`), ...l.map(x => h('div', { class: 'run' }, h('b', {}, `全程 ${long(mins(x.ms))}`), h('ol', {}, x.steps.map(step)))), h('p', { class: 'mut sm by' }, h('span', {}, who.length ? '營運：' + who.join('、') : ''), h('span', { class: 'gmaps', translate: 'no' }, 'Google Maps')));
+    }, e => { const m = String(e && e.message || e); console.warn('班次', m); box.replaceChildren(say(/denied|disabled|not been used|not authorized|not enabled|not activated|blocked|403/i.test(m) ? '班次查詢還沒開通：Google Cloud 要啟用 Routes API，並加進金鑰的 API 限制。' : 'Google 的班次現在查不到，請按上面的按鈕看。')); });
+    return box;
+  }
+  /** 看班次，再自己記下來 */
+  function ride(g, a, b, d, at) {
     const t = S.trip, key = Plan.legKey(a, b, 'own'), had = (t.legs || {})[key]; let mode = g.mode;
-    const min = h('input', { class: 'field', id: 'r_min', type: 'number', inputmode: 'numeric', min: 1, max: 720, value: g.minutes }), note = h('input', { class: 'field', id: 'r_note', maxlength: 60, value: g.note || '', placeholder: '例如：14:05 藍線，往南港' }), err = h('p', { class: 'warn', role: 'alert' }), box = h('div', { class: 'chips' }), link = h('a', { class: 'btn b2', target: '_blank', rel: 'noopener noreferrer', style: 'width:100%;margin-top:14px' }, '在 Google 地圖看時間和班次');
-    const draw = () => { box.replaceChildren(...['transit', 'walk', 'car', 'scooter'].map(k => chip(GO[k], k === mode, () => { mode = k; draw(); }))); link.href = gnav(a, b, mode); }; draw();
-    sheet('怎麼過去', h('p', { class: 'mut' }, `${a.name} 到 ${b.name}`), h('h3', { style: 'margin-top:16px' }, '用什麼去'), box, link, h('label', { style: 'display:block;margin-top:16px' }, h('span', {}, '總共幾分鐘，包含走路和等車'), min), h('label', { style: 'display:block;margin-top:12px' }, h('span', {}, '備註，例如幾點的車'), note), err,
+    const min = h('input', { class: 'field', id: 'r_min', type: 'number', inputmode: 'numeric', min: 1, max: 720, value: g.minutes }), note = h('input', { class: 'field', id: 'r_note', maxlength: 60, value: g.note || '', placeholder: '例如：14:05 藍線，往南港' }), err = h('p', { class: 'warn', role: 'alert' }), box = h('div', { class: 'chips' }), link = h('a', { class: 'btn b2', target: '_blank', rel: 'noopener noreferrer', style: 'width:100%;margin-top:14px' }, '在 Google 地圖看時間和班次'), list = h('div', {}); let asked = null;
+    const draw = () => { box.replaceChildren(...['transit', 'walk', 'car', 'scooter'].map(k => chip(GO[k], k === mode, () => { mode = k; draw(); }))); link.href = gnav(a, b, mode); if (mode === 'transit') asked = asked || runs(a, b, d, at); list.replaceChildren(...(mode === 'transit' && asked ? [asked] : [])); }; draw();
+    sheet('怎麼過去', h('p', { class: 'mut' }, `${a.name} 到 ${b.name}`), h('h3', { style: 'margin-top:16px' }, '用什麼去'), box, link, list, h('label', { style: 'display:block;margin-top:16px' }, h('span', {}, '總共幾分鐘，包含走路和等車'), min), h('label', { style: 'display:block;margin-top:12px' }, h('span', {}, '備註，例如幾點的車'), note), err,
       h('div', { class: 'pair', style: 'margin-top:18px' }, had && btn('改回估計', () => { shut(); legs('已改回估計', l => { delete l[key]; }); }, 'b2'), btn('儲存', () => { const n = Math.round(+min.value); if (!(n >= 1 && n <= 720)) { err.textContent = '分鐘數要在 1 到 720 之間。'; min.focus(); return; } shut(); legs('已記下交通', l => { l[key] = { mode: mode, minutes: n, estimated: false, own: true, note: note.value.trim() }; }); })));
   }
   /** 改交通時間。復原時連記下的班次一起復原 */
@@ -325,10 +356,10 @@
   function timeline(d, n, small) {
     let no = 0; const last = i => before(d, i + 1), to = s => s && s.from || s;
     if (!d.stops.length) return h('p', { class: 'empty mut' }, '這天還沒有安排。');
-    return h('div', { class: 'line' }, d.first && move(d.first, d.stay, to(d.stops[0])), d.stops.map((s, i) => [
+    return h('div', { class: 'line' }, d.first && move(d.first, d.stay, to(d.stops[0]), d, d.depart), d.stops.map((s, i) => [
       h('button', { type: 'button', class: 'stop' + (Plan.isMove(s) ? ' hop' : '') + (S.sel === s.stop_id ? ' sel' : ''), 'data-id': s.stop_id, style: `min-height:${Math.min(190, Math.max(48, s.minutes * (small ? .75 : .6)))}px`, onclick: () => { S.day = n; if (small && S.sel !== s.stop_id && Plan.hasPos(s)) { S.sel = s.stop_id; render(); } else edit(n, i); } },
         h('time', {}, s.start), h('i', { style: '--c:' + (Plan.hasPos(s) ? TripMap.color(n) : 'var(--dot)') }), h('div', {}, s.img && photo(s), h('b', {}, Plan.hasPos(s) && h('em', { style: 'background:' + TripMap.color(n) }, ++no), s.name), Plan.isMove(s) && h('small', {}, s.reason), h('small', {}, `到 ${s.end}${s.locked ? '・時間固定' : ''}${s.hours && s.hours.close ? '・' + s.hours.close + ' 關門' : ''}`), s.warn.map(w => h('small', { class: 'warn' }, w))), h('span', { class: 'grip', 'aria-hidden': 'true' })),
-      move(s.next, last(i), to(d.stops[i + 1]))]), d.back && move(d.back, last(d.stops.length - 1), d.stay));
+      move(s.next, last(i), to(d.stops[i + 1]), d, s.end)]), d.back && move(d.back, last(d.stops.length - 1), d.stay, d, d.stops[d.stops.length - 1].end));
   }
   const over = d => d.over > 0 && h('p', { class: 'note' }, `這天會超過 ${d.until}，多了 ${long(d.over)}。可以移走一個景點，或縮短停留時間。`);
   /** 順路檢查：換順序能少走 10 分鐘以上才提醒 */
@@ -532,9 +563,9 @@
   /** 換城市的交通：看班次，再記下自己要搭的 */
   function hopEdit(n, i) {
     const t = S.trip, s = t.days[n].stops[i]; let mode = s.mode;
-    const at = h('input', { class: 'field', id: 'p_at', type: 'time', value: s.start }), min = h('input', { class: 'field', id: 'p_min', type: 'number', inputmode: 'numeric', min: 5, max: 1440, value: s.minutes }), note = h('input', { class: 'field', id: 'p_note', maxlength: 60, value: s.note || '', placeholder: '例如：10:30 新幹線' }), err = h('p', { class: 'warn', role: 'alert' }), box = h('div', { class: 'chips' }), link = h('a', { class: 'btn b2', target: '_blank', rel: 'noopener noreferrer', style: 'width:100%;margin-top:14px' }, '在 Google 地圖看時間和班次');
-    const draw = () => { box.replaceChildren(...['transit', 'car', 'scooter'].map(k => chip(GO[k], k === mode, () => { mode = k; if (!s.own) min.value = Plan.estimate(s.from, s.to, k).minutes; draw(); }))); link.href = gnav(s.from, s.to, mode); }; draw();
-    sheet(s.name, h('p', { class: 'mut' }, s.estimated ? '時間是用距離估的，請看過班次再填。' : ''), h('h3', { style: 'margin-top:16px' }, '用什麼去'), box, link, h('div', { class: 'two', style: 'margin-top:16px' }, h('label', {}, h('span', {}, '幾點出發'), at), h('label', {}, h('span', {}, '總共幾分鐘'), min)), h('label', { style: 'display:block;margin-top:12px' }, h('span', {}, '備註，例如車次或航班'), note), err,
+    const at = h('input', { class: 'field', id: 'p_at', type: 'time', value: s.start }), min = h('input', { class: 'field', id: 'p_min', type: 'number', inputmode: 'numeric', min: 5, max: 1440, value: s.minutes }), note = h('input', { class: 'field', id: 'p_note', maxlength: 60, value: s.note || '', placeholder: '例如：10:30 新幹線' }), err = h('p', { class: 'warn', role: 'alert' }), box = h('div', { class: 'chips' }), link = h('a', { class: 'btn b2', target: '_blank', rel: 'noopener noreferrer', style: 'width:100%;margin-top:14px' }, '在 Google 地圖看時間和班次'), list = h('div', {}); let asked = null;
+    const draw = () => { box.replaceChildren(...['transit', 'car', 'scooter'].map(k => chip(GO[k], k === mode, () => { mode = k; if (!s.own) min.value = Plan.estimate(s.from, s.to, k).minutes; draw(); }))); link.href = gnav(s.from, s.to, mode); if (mode === 'transit') asked = asked || runs(s.from, s.to, t.days[n], s.start); list.replaceChildren(...(mode === 'transit' && asked ? [asked] : [])); }; draw();
+    sheet(s.name, h('p', { class: 'mut' }, s.estimated ? '時間是用距離估的，請看過班次再填。' : ''), h('h3', { style: 'margin-top:16px' }, '用什麼去'), box, link, list, h('div', { class: 'two', style: 'margin-top:16px' }, h('label', {}, h('span', {}, '幾點出發'), at), h('label', {}, h('span', {}, '總共幾分鐘'), min)), h('label', { style: 'display:block;margin-top:12px' }, h('span', {}, '備註，例如車次或航班'), note), err,
       btn('儲存', () => { const v = Math.round(+min.value); if (!(v >= 5 && v <= 1440)) { err.textContent = '分鐘數要在 5 到 1440 之間。'; min.focus(); return; } shut(); change('已記下交通', () => { const x = t.days[n].stops[i]; if (at.value && at.value !== s.start) { x.start = at.value; x.locked = true; } Object.assign(x, { mode: mode, minutes: v, own: true, estimated: false, note: note.value.trim() }); }); }, '', { style: 'width:100%;margin-top:18px' }), h('p', { class: 'mut sm', style: 'margin-top:12px' }, '想改成前一天晚上出發，可以把它拖到前一天。'));
   }
   function hours(n) {

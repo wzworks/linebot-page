@@ -76,5 +76,22 @@ const GMap = (function () {
     }).catch(bad);
     return e;
   }
-  return { search: search, set(k) { key = k || ''; }, ok: () => !!key && !bad, onFail(f) { fail = f; }, draw: draw, card: card };
+  /** 兩點之間的大眾運輸班次。Google 不提供日本。規定不能存下查詢結果，所以只顯示，每次重查。 */
+  async function rides(a, b, when) {
+    const wait = (p, ms) => Promise.race([p, new Promise((ok, no) => setTimeout(() => no(new Error('timeout')), ms))]);
+    return wait((async () => {
+      await load(); const { Route } = await google.maps.importLibrary('routes'), at = x => ({ lat: x.lat, lng: x.lng });
+      const r = await Route.computeRoutes({ origin: at(a), destination: at(b), travelMode: 'TRANSIT', departureTime: when, computeAlternativeRoutes: true, language: 'zh-TW', fields: ['durationMillis', 'legs'] });
+      return (r.routes || []).map(x => {
+        const steps = (x.legs || []).flatMap(l => l.steps || []), out = [], ms = s => s.staticDurationMillis || 0;
+        steps.forEach(s => {
+          const t = s.transitDetails, l = t && t.transitLine;
+          if (t) out.push({ line: l && (l.shortName || l.name) || '', full: l && l.name || '', kind: l && l.vehicle && l.vehicle.name || '', who: l && l.agencies && l.agencies[0] && l.agencies[0].name || '', to: t.headsign || '', a: t.departureStop && t.departureStop.name || '', b: t.arrivalStop && t.arrivalStop.name || '', t1: t.departureTime, t2: t.arrivalTime, stops: t.stopCount });
+          else if (out.length && out[out.length - 1].walk) out[out.length - 1].walk += ms(s); else out.push({ walk: ms(s) || 1 });
+        });
+        return { ms: x.durationMillis || 0, steps: out };
+      }).filter(x => x.steps.some(s => !s.walk));
+    })(), 15000);
+  }
+  return { rides: rides, search: search, set(k) { key = k || ''; }, ok: () => !!key && !bad, onFail(f) { fail = f; }, draw: draw, card: card };
 })();
