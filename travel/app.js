@@ -791,6 +791,12 @@
     if (e.key === 'Escape') shut();
     if (e.key === 'Tab') { const f = [...layer.querySelectorAll('button:not(:disabled),input,a[href]')], a = document.activeElement; if (e.shiftKey && (a === f[0] || !layer.contains(a) || a.tabIndex < 0)) { e.preventDefault(); f[f.length - 1].focus(); } else if (!e.shiftKey && a === f[f.length - 1]) { e.preventDefault(); f[0].focus(); } }
   });
+  /** 打開 Google 地圖看這個地點，或從現在的位置導航過去。還沒決定吃哪家的，改找前一站附近的餐廳 */
+  function toGoogle(s, n, i) {
+    const link = (text, url, c) => h('a', { class: 'btn ' + c, href: url, target: '_blank', rel: 'noopener noreferrer' }, text), on = Plan.hasPos(s), near = before(S.trip.days[n], i);
+    if (!on && !s.place_id && /^(午餐|晚餐)$/.test(s.name)) return h('div', { class: 'pair', style: 'margin-top:14px' }, link('在 Google 地圖找附近餐廳', Plan.hasPos(near) ? `https://www.google.com/maps/search/${encodeURIComponent('餐廳')}/@${near.lat},${near.lng},16z` : 'https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent('餐廳 ' + placeOf(n)), 'b2'));
+    return h('div', { class: 'pair', style: 'margin-top:14px' }, link('Google 地圖', 'https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent((s.local_name || s.name) + ' ' + placeOf(n)), 'b2'), link('導航過去', on ? gnav(null, s) : 'https://www.google.com/maps/dir/?api=1&destination=' + encodeURIComponent((s.local_name || s.name) + ' ' + placeOf(n)), 'b2'));
+  }
   function edit(n, i) {
     const t = S.trip, s = t.days[n].stops[i]; if (Plan.isMove(s)) return hopEdit(n, i); let min = s.minutes, fixed = s.locked, at = s.start, to = n;
     const out = h('output', {}), say = h('div', { class: 'note', hidden: true, role: 'status' }), time = h('input', { class: 'field', id: 'e_time', type: 'time', value: at, 'aria-label': '固定的時間', hidden: !fixed, onchange: e => { at = e.target.value || at; look(); } }), dayBox = h('div', { class: 'chips' });
@@ -803,7 +809,7 @@
       say.replaceChildren(...[m.length && h('b', {}, `後面 ${m.length} 站會${m[0] > 0 ? '晚' : '早'}${m.every(x => x === m[0]) ? ' ' : '最多 '}${long(Math.max(...m.map(Math.abs)))}`), ...bad.map(x => h('p', {}, x)), d.over > 0 && h('p', {}, `會超過 ${d.until} 結束。`)].filter(Boolean));
     }
     const shift = k => { shut(); change('已換順序', () => { const l = t.days[n].stops; l.splice(i + k, 0, l.splice(i, 1)[0]); }); };
-    sheet(s.name, photo(s, true), s.reason && h('p', { class: 'mut' }, s.reason), credit(s), h('h3', { style: 'margin-top:16px' }, '停留多久'), h('div', { class: 'step' }, h('button', { type: 'button', 'aria-label': '少 15 分鐘', onclick: () => { min = Math.max(15, min - 15); look(); } }, '−'), out, h('button', { type: 'button', 'aria-label': '多 15 分鐘', onclick: () => { min = Math.min(720, min + 15); look(); } }, '＋')), say,
+    sheet(s.name, photo(s, true), s.reason && h('p', { class: 'mut' }, s.reason), credit(s), toGoogle(s, n, i), h('h3', { style: 'margin-top:16px' }, '停留多久'), h('div', { class: 'step' }, h('button', { type: 'button', 'aria-label': '少 15 分鐘', onclick: () => { min = Math.max(15, min - 15); look(); } }, '−'), out, h('button', { type: 'button', 'aria-label': '多 15 分鐘', onclick: () => { min = Math.min(720, min + 15); look(); } }, '＋')), say,
       h('label', { class: 'switch', style: 'margin-top:10px' }, '時間固定，例如已經訂位', h('input', { type: 'checkbox', id: 'e_fix', checked: fixed, onchange: e => { fixed = e.target.checked; time.hidden = !fixed; look(); } })), time,
       t.days.length > 1 && [h('h3', { style: 'margin-top:14px' }, '哪一天'), dayBox],
       h('div', { class: 'pair', style: 'margin-top:18px' }, btn('往前移', () => shift(-1), 'b2', { disabled: !i }), btn('往後移', () => shift(1), 'b2', { disabled: i === t.days[n].stops.length - 1 }), btn('移除', () => { shut(); change(s.name + ' 已移除', () => { t.days[n].stops.splice(i, 1); }); }, 'red')),
