@@ -151,7 +151,7 @@ const TripMap = (function () {
   function look(box, pan, at) {
     const o = box._want[1], id = o.focus && o.focus.lat + ',' + o.focus.lng; if (box._look === id) return; box._look = id; if (!id) return;
     const q = at(o.focus), c = o.cover || {}, w = box.clientWidth, h = box.clientHeight; if (!q) return;
-    const x0 = 24, x1 = w - (c.right || 0) - 24, y0 = (c.top || 0) + 24, y1 = h - (c.bottom || 0) - 24, dx = q.x > x1 ? q.x - x1 + 30 : q.x < x0 ? q.x - x0 - 30 : 0, dy = q.y > y1 ? q.y - y1 + 20 : q.y < y0 ? q.y - y0 - 20 : 0;
+    const x0 = 24 + (c.left || 0), x1 = w - (c.right || 0) - 24, y0 = (c.top || 0) + 24, y1 = h - (c.bottom || 0) - 24, dx = q.x > x1 ? q.x - x1 + 30 : q.x < x0 ? q.x - x0 - 30 : 0, dy = q.y > y1 ? q.y - y1 + 20 : q.y < y0 ? q.y - y0 - 20 : 0;
     if (dx || dy) pan(dx, dy);
   }
   function zoom(box, by) {
