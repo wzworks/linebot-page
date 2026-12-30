@@ -24,7 +24,7 @@ const Store = (function () {
   }
   async function call(page, data) {
     if (old()) await relogin();
-    const ctl = new AbortController(), timer = setTimeout(() => ctl.abort(), page === 'places' ? 180000 : page === 'funliday' ? 90000 : 45000);
+    const ctl = new AbortController(), timer = setTimeout(() => ctl.abort(), page === 'places' ? 180000 : page === 'funliday' || page === 'wish' ? 100000 : 45000);
     try {
       const r = await fetch(CONFIG.api, { method: 'POST', signal: ctl.signal, body: JSON.stringify(Object.assign({ page: page, token: token }, data)) });
       const out = await r.json();
@@ -33,7 +33,8 @@ const Store = (function () {
       if (out.error) throw Object.assign(new Error(out.error), { code: out.code });
       return out;
     } catch (e) {
-      if (e.code || !(e instanceof TypeError || e.name === 'AbortError')) throw e;
+      if (e.name === 'AbortError') throw new Error('等太久沒有回應，請再試一次。'); // 瀏覽器的中斷也帶 code，要先判斷
+      if (e.code || !(e instanceof TypeError)) throw e;
       throw new Error('連線失敗，請檢查網路後再試一次。');
     } finally { clearTimeout(timer); }
   }

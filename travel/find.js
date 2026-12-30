@@ -6,7 +6,7 @@ var Find = (function () {
   var today = function () { var d = new Date(); return d.getFullYear() + '/' + (d.getMonth() + 1) + '/' + d.getDate(); };
   function get(url, opt, wait) {
     var ctl = new AbortController(), t = setTimeout(function () { ctl.abort(); }, wait || 20000);
-    return fetch(url, Object.assign({ signal: ctl.signal }, opt)).then(function (r) { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); }).finally(function () { clearTimeout(t); });
+    return fetch(url, Object.assign({ signal: ctl.signal }, opt)).then(function (r) { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); }).catch(function (e) { throw e.name === 'AbortError' ? new Error('查詢等太久沒有回應，請再試一次。') : e; }).finally(function () { clearTimeout(t); });
   }
   function qs(o) { return Object.keys(o).map(function (k) { return k + '=' + encodeURIComponent(o[k]); }).join('&'); }
 

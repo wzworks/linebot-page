@@ -68,7 +68,7 @@ const Fun = (function () {
     async plan(city, start, days, car, ask, step, must) {
       const args = { destination: city, start_date: start, day_count: days, transport_mode: car ? 'driving' : 'transit' }; if (must && must.length) args.must_visit_place_ids = must.slice(0, 20); let r = await one('plan_trip', args);
       if (r.status === 'choose_destination') r = await one('plan_trip', Object.assign(args, { destination_city_id: await ask(r.candidates) }));
-      if (r.status === 'destination_not_found') throw new Error(`Funliday 找不到「${city}」，請改成城市名稱，例如「仙台」。`);
+      if (r.status === 'destination_not_found') throw Object.assign(new Error(`Funliday 找不到「${city}」，請改成城市名稱，例如「仙台」。`), { code: 'noplace' });
       if (r.status !== 'ok') throw new Error(`Funliday 排不出「${city}」的行程，請改用「找景點」。`);
       const stops = r.days.flatMap(d => d.stops), info = await details(stops.map(s => s.place_id), n => step(n, stops.length));
       const make = s => { const d = info[s.place_id], p = place(Object.assign({ name: s.name || '未命名地點' }, d, { id: s.place_id, category: s.category })); if (s.stay_minutes) p.minutes = Math.max(15, s.stay_minutes); if (/lunch|dinner/.test(s.role || '')) { p.kind = 'food'; p.after = s.role === 'dinner' ? '17:30' : '11:30'; } p.at = s.start_time || ''; return p; };
