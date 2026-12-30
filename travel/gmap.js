@@ -22,6 +22,13 @@ const GMap = (function () {
       };
     });
   }
+  /* 圖層：底圖一種，上面可以疊路況、大眾運輸、單車。都算在同一次地圖載入，不另外計費。深色樣式只對一般底圖有效 */
+  const layers = { base: 'roadmap', traffic: false, transit: false, bike: false }; let live = null;
+  try { const l = JSON.parse(localStorage.getItem('trip_glayers') || '{}'); if (['roadmap', 'hybrid', 'terrain'].includes(l.base)) layers.base = l.base; ['traffic', 'transit', 'bike'].forEach(k => { layers[k] = l[k] === true; }); } catch (e) { /* 用一般地圖 */ }
+  function over() {
+    const m = live; if (!m) return; m._over = m._over || {};
+    [['traffic', 'TrafficLayer'], ['transit', 'TransitLayer'], ['bike', 'BicyclingLayer']].forEach(([k, C]) => { if (layers[k] && !m._over[k]) { m._over[k] = new google.maps[C](); m._over[k].setMap(m); } else if (!layers[k] && m._over[k]) { m._over[k].setMap(null); delete m._over[k]; } });
+  }
   /** x：TripMap 算好的點和路線。成功回傳 true */
   async function draw(box, x, o, color, dark, bounds) {
     if (!key || bad) return false;
@@ -38,7 +45,8 @@ const GMap = (function () {
         box._g.addListener('click', e => { if (!e.placeId) return box._want[1].blank(); e.stop(); box._want[1].poi({ id: e.placeId, lat: e.latLng.lat(), lng: e.latLng.lng() }); });
       }
       const m = box._g, now = box._want; x = now[0]; o = now[1]; if (!o.google) return true;
-      m.setOptions({ styles: dark ? DARK : [], backgroundColor: dark ? '#1C2B34' : '#E9EFEC' });
+      m.setOptions({ mapTypeId: layers.base, styles: dark ? DARK : [], backgroundColor: dark ? '#1C2B34' : '#E9EFEC' });
+      live = m; over();
       (box._gl || []).forEach(e => e.setMap(null)); box._gl = []; box._gtags = [];
       x.roads.forEach(r => {
         const path = r.geometry.coordinates.map(p => ({ lat: p[1], lng: p[0] })), c = r.properties.c, ride = r.properties.ride, dim = r.properties.dim, wd = dim ? 3 : r.properties.big ? 6 : 4, arrow = { icon: { path: google.maps.SymbolPath.FORWARD_CLOSED_ARROW, scale: 2.6, fillColor: '#fff', fillOpacity: 1, strokeColor: '#1E3340', strokeWeight: 1 }, offset: '50%', repeat: '110px' };
@@ -102,5 +110,5 @@ const GMap = (function () {
       }).filter(x => x.steps.some(s => !s.walk));
     })(), 15000);
   }
-  return { rides: rides, search: search, set(k) { key = k || ''; }, ok: () => !!key && !bad, onFail(f) { fail = f; }, draw: draw, card: card };
+  return { layers: layers, over: over, rides: rides, search: search, set(k) { key = k || ''; }, ok: () => !!key && !bad, onFail(f) { fail = f; }, draw: draw, card: card };
 })();
