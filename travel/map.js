@@ -4,7 +4,8 @@ const TripMap = (function () {
   /** 頁面上用的顏色，深淺色會自己換；hue 是地圖路線要用的實際色碼 */
   const color = i => 'var(--d' + i % COLORS.length + ')', hue = (i, dark) => COLORS[i % COLORS.length][dark ? 1 : 0];
   const LABEL = [['京都車站', 34.9858, 135.7588], ['祇園', 35.0037, 135.7751], ['嵐山', 35.0114, 135.6700], ['伏見', 34.9355, 135.7610], ['大原', 35.1200, 135.8290], ['鞍馬', 35.1140, 135.7710], ['金閣寺一帶', 35.0370, 135.7290]];
-  const isDark = () => getComputedStyle(document.documentElement).colorScheme === 'dark' || (getComputedStyle(document.documentElement).colorScheme !== 'light' && matchMedia('(prefers-color-scheme:dark)').matches);
+  /** 看自己的顏色變數，不看 color-scheme：有些瀏覽器設定或擴充功能會改掉它，地圖就會和頁面不一樣 */
+  const isDark = () => getComputedStyle(document.documentElement).getPropertyValue('--mode').trim() === 'dark';
   let lib = null;
   function load() {
     if (window.maplibregl) return Promise.resolve();
@@ -49,7 +50,7 @@ const TripMap = (function () {
     x.roads.forEach(r => el('path', { d: 'M' + r.geometry.coordinates.map(p => X(p).toFixed(1) + ' ' + Y(p).toFixed(1)).join('L'), fill: 'none', stroke: r.properties.c, opacity: r.properties.dim ? .35 : 1, 'stroke-width': r.properties.big ? 6 : 4, 'stroke-dasharray': r.properties.ride ? '2 8' : 'none', 'stroke-linecap': 'round' }, svg));
     x.more.forEach(p => { const q = [p.lng, p.lat], e = el('circle', { class: 'spot', cx: X(q), cy: Y(q), r: 8, fill: '#8FA3AD', stroke: '#fff', 'stroke-width': 2, style: 'cursor:pointer' }, svg); e.addEventListener('click', () => box._want[1].tapMore(p)); });
     (box._want[1].hits || []).forEach(p => { const q = [p.lng, p.lat], e = el('circle', { class: 'spot hit', cx: X(q), cy: Y(q), r: 9, fill: 'var(--card)', stroke: 'var(--main)', 'stroke-width': 3, style: 'cursor:pointer' }, svg); e.addEventListener('click', () => box._want[1].tapHit(p)); });
-    x.pins.slice().sort((a, b) => (a.s.stop_id === sel) - (b.s.stop_id === sel)).forEach(p => { const q = [p.s.lng, p.s.lat], g = el('g', { style: 'cursor:pointer', opacity: p.dim && p.s.stop_id !== sel ? .4 : 1 }, svg); el('circle', { cx: X(q), cy: Y(q), r: p.s.stop_id === sel ? 18 : 14, fill: color(p.day), stroke: 'var(--card)', 'stroke-width': 2 }, g); el('text', { x: X(q), y: Y(q) + 5, 'text-anchor': 'middle', 'font-weight': 700, 'font-size': 13, fill: 'var(--onday)' }, g).textContent = p.no; g.addEventListener('click', () => tap(p.s, p.day)); });
+    x.pins.slice().sort((a, b) => (a.s.stop_id === sel) - (b.s.stop_id === sel)).forEach(p => { const q = [p.s.lng, p.s.lat], g = el('g', { style: 'cursor:pointer', opacity: p.dim && p.s.stop_id !== sel ? .4 : 1 }, svg); el('circle', { cx: X(q), cy: Y(q), r: p.s.stop_id === sel ? 18 : 14, fill: color(p.day), stroke: '#fff', 'stroke-opacity': .6, 'stroke-width': 1 }, g); el('text', { x: X(q), y: Y(q) + 5, 'text-anchor': 'middle', 'font-weight': 700, 'font-size': 13, fill: 'var(--onday)' }, g).textContent = p.no; g.addEventListener('click', () => tap(p.s, p.day)); });
     box.querySelectorAll('svg.plain').forEach(e => e.remove()); svg.classList.add('plain'); box.prepend(svg);
   }
 
