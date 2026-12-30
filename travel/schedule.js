@@ -195,6 +195,27 @@ var Plan = (function () {
     return out;
   }
 
+  /** 整趟的地點做成 KML，給 Google 我的地圖匯入。只有地點，沒有路線；同一個地方只放一次。回傳 {text, count, lost：沒有位置的名稱} */
+  function kml(t, color) {
+    var x = function (s) { return String(s == null ? '' : s).replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f]/g, '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;'); };
+    var md = function (s) { return +s.slice(5, 7) + '/' + +s.slice(8, 10); }, list = [], by = {}, lost = [], styles = {};
+    var put = function (p, label, col, icon, note) {
+      var k = p.name + '|' + p.lat.toFixed(4) + ',' + p.lng.toFixed(4) + '|' + icon, had = by[k]; if (had) { if (had.labels.indexOf(label) < 0) had.labels.push(label); if (note) had.notes.push(note); return; }
+      list.push(by[k] = { p: p, labels: [label], notes: note ? [note] : [], style: 'icon-' + icon + '-' + col.slice(1).toUpperCase() }); styles['icon-' + icon + '-' + col.slice(1).toUpperCase()] = col;
+    };
+    t.days.forEach(function (d, i) {
+      var no = 0; d.stops.forEach(function (s) {
+        if (isMove(s)) return; if (!hasPos(s)) { if (s.place_id || !/^(午餐|晚餐)$/.test(s.name)) lost.push(s.name); return; }
+        put(s, md(d.date) + '-' + (++no), color(i), '1899', [md(d.date) + ' ' + s.start + ' 到 ' + s.end, s.note].filter(Boolean).join('\n'));
+      });
+    });
+    t.days.forEach(function (d) { if (d.stay && hasPos(d.stay)) put(d.stay, '住宿', '#17263c', '1602', md(d.date)); });
+    var bgr = function (c) { return 'ff' + c.slice(5, 7) + c.slice(3, 5) + c.slice(1, 3); };
+    return { count: list.length, lost: lost, text: '<?xml version="1.0" encoding="UTF-8"?>\n<kml xmlns="http://www.opengis.net/kml/2.2">\n<Document>\n<name>' + x(t.title) + '</name>\n'
+      + Object.keys(styles).map(function (k) { return '<Style id="' + k + '"><IconStyle><color>' + bgr(styles[k]) + '</color><scale>1</scale><Icon><href>https://www.gstatic.com/mapspro/images/stock/503-wht-blank_maps.png</href></Icon></IconStyle></Style>\n'; }).join('')
+      + list.map(function (e) { return '<Placemark><name>' + x(e.labels.join('、') + ' ' + e.p.name) + '</name>' + (e.notes.length ? '<description>' + x(e.notes.join('\n')) + '</description>' : '') + '<styleUrl>#' + e.style + '</styleUrl><Point><coordinates>' + e.p.lng + ',' + e.p.lat + ',0</coordinates></Point></Placemark>\n'; }).join('') + '</Document>\n</kml>\n' };
+  }
+
   function toStop(p, id) {
     var s = { stop_id: id, minutes: p.minutes || 60, locked: false, next: null, warn: [] };
     ['place_id', 'name', 'local_name', 'lat', 'lng', 'kind', 'styles', 'reason', 'caution', 'hours', 'confidence', 'sources', 'details', 'img', 'week', 'after'].forEach(function (k) { if (p[k] !== undefined) s[k] = p[k]; });
@@ -310,6 +331,6 @@ var Plan = (function () {
       d.stops.splice(at, 0, s);
     });
   }
-  return { blind: blind, wake: wake, isMove: isMove, path: path, link: link, say: say, PACE: PACE, KINDS: KINDS, STYLES: STYLES, MODE: MODE, toMin: toMin, toHM: toHM, km: km, hasPos: hasPos, estimate: estimate, modes: modes, dayModes: dayModes, legKey: legKey, sunset: sunset, reflow: reflow, order: order, arrange: arrange, smoother: smoother, pick: pick, build: build, toStop: toStop, center: center };
+  return { blind: blind, wake: wake, isMove: isMove, path: path, link: link, say: say, PACE: PACE, KINDS: KINDS, STYLES: STYLES, MODE: MODE, toMin: toMin, toHM: toHM, km: km, hasPos: hasPos, estimate: estimate, modes: modes, dayModes: dayModes, legKey: legKey, sunset: sunset, reflow: reflow, order: order, arrange: arrange, smoother: smoother, pick: pick, build: build, toStop: toStop, kml: kml, center: center };
 })();
 if (typeof module !== 'undefined') module.exports = Plan;

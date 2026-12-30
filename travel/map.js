@@ -186,5 +186,5 @@ const TripMap = (function () {
     const c = m.getCenter(), b = m.getBounds(), n = b.getNorthEast(), lat = g ? c.lat() : c.lat, lng = g ? c.lng() : c.lng, up = g ? n.lat() : n.lat, right = g ? n.lng() : n.lng;
     return { lat: lat, lng: lng, r: Math.min((up - lat) * 111000, (right - lng) * 111000 * Math.cos(lat * Math.PI / 180)) };
   }
-  return { view: view, draw: draw, color: color, zoom: zoom, target: target, look: look, label: label, tag: tag, BED: BED, towns: [] };
+  return { view: view, draw: draw, color: color, hue: hue, zoom: zoom, target: target, look: look, label: label, tag: tag, BED: BED, towns: [] };
 })();

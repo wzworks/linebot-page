@@ -757,6 +757,9 @@
     board.addEventListener('pointermove', e => { if (!on || e.pointerId !== on.id) return; const by = on.y - e.clientY; if (!on.moved && Math.abs(by) < 6) return; if (!on.moved) { on.moved = true; board.classList.add('moving'); const s = side(); if (s) s.style.bottom = Math.min(px('peek'), on.h) + 'px'; } if (e.timeStamp > on.t) on.v = (on.last - e.clientY) / (e.timeStamp - on.t); on.last = e.clientY; on.t = e.timeStamp; board.style.height = Math.max(px('peek'), Math.min(px('full'), on.h + by)) + 'px'; });
     const end = e => { if (!on || e.pointerId !== on.id) return; const x = on; on = null; if (!x.moved) return; board.classList.remove('moving'); const now = board.offsetHeight + (e.timeStamp - x.t < 80 ? x.v * 160 : 0); to(['peek', 'half', 'full'].reduce((a, b) => Math.abs(px(a) - now) <= Math.abs(px(b) - now) ? a : b)); const stop = c => { c.preventDefault(); c.stopPropagation(); }; board.addEventListener('click', stop, { capture: true, once: true }); setTimeout(() => board.removeEventListener('click', stop, true), 40); };
     board.addEventListener('pointerup', end); board.addEventListener('pointercancel', end);
+    // 剛拉完面板時，瀏覽器偶爾會漏掉按鈕的點擊：手指放開後 300 毫秒還沒有點擊，就補一次
+    if (flip) { let t0 = null, miss; flip.addEventListener('pointerdown', e => { t0 = e.pointerType === 'touch' ? [e.clientX, e.clientY, e.timeStamp] : null; }); flip.addEventListener('pointercancel', () => { t0 = null; });
+      flip.addEventListener('pointerup', e => { if (t0 && Math.hypot(e.clientX - t0[0], e.clientY - t0[1]) < 10 && e.timeStamp - t0[2] < 500) { clearTimeout(miss); miss = setTimeout(() => flip.isConnected && flip.click(), 300); } t0 = null; }); flip.addEventListener('click', () => clearTimeout(miss)); }
     const fit = () => { if (el.isConnected) lay(); else removeEventListener('resize', fit); }; addEventListener('resize', fit);
     return { lay: () => lay(), to: to };
   }
@@ -900,10 +903,22 @@
     const draw = () => box.replaceChildren(...Object.keys(GO).map(k => chip(GO[k], use.includes(k), () => { const l = use.includes(k) ? use.filter(x => x !== k) : k === 'walk' ? use.concat(k) : [k].concat(use.includes('walk') ? ['walk'] : []); if (l.length) { use = l; own = true; draw(); } }))); draw();
     sheet(`${md(d.date)}（${wd(d.date)}）的安排`, h('div', { class: 'two', style: 'margin-top:14px' }, h('label', {}, h('span', {}, '幾點出發'), a), h('label', {}, h('span', {}, '幾點前結束'), z)), h('h3', {}, '這天怎麼移動'), box, err, btn('儲存', () => { if (!a.value || !z.value || a.value >= z.value) { err.textContent = '結束時間要晚於出發時間。'; return; } shut(); change('時間已更新', () => { d.depart = a.value; d.until = z.value; if (own) d.transport = use; }); }, '', { style: 'width:100%;margin-top:18px' }));
   }
+  /** 把地點存到 Google 地圖：Google 沒有開放直接寫進「已儲存」，所以做成檔案，匯入「我的地圖」 */
+  function toMyMaps() {
+    const t = S.trip, k = Plan.kml(t, i => TripMap.hue(i, false)), li = (...c) => h('li', { style: 'padding:6px 0' }, ...c), out = (text, url) => h('a', { href: url, target: '_blank', rel: 'noopener noreferrer', style: 'color:var(--main);font-weight:700;text-decoration:underline' }, text);
+    if (!k.count) return toast('這趟還沒有地點可以存。');
+    const save2 = () => { const url = URL.createObjectURL(new Blob([k.text], { type: 'application/vnd.google-earth.kml+xml' })), a = h('a', { href: url, download: (t.title.replace(/[\\/:*?"<>|]/g, ' ').trim() || '旅行') + '.kml' }); document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(url), 60000); };
+    sheet('存到 Google 地圖', h('p', { class: 'mut' }, `有 ${k.count} 個地點，每天一種顏色，名稱前面是日期和順序。`), !wide.matches && h('p', { class: 'note', style: 'margin-top:12px' }, 'Google 只能在電腦上匯入，請用電腦打開這個網站做一次，之後手機就看得到。'),
+      k.lost.length > 0 && h('p', { class: 'note', style: 'margin-top:12px' }, `${k.lost.slice(0, 3).join('、')}${k.lost.length > 3 ? `等 ${k.lost.length} 個` : ''}還沒有位置，不會放進去。`),
+      btn('下載地點檔案', save2, '', { style: 'width:100%;margin-top:16px' }),
+      h('ol', { style: 'margin:14px 0 0;padding-left:22px' }, li('打開', out('Google 我的地圖', 'https://www.google.com/maps/d/'), '，按「建立新地圖」。'), li('在左邊的圖層按「匯入」，選剛剛下載的檔案。'), li('手機打開 Google 地圖 App，在「你」或「已儲存」裡找「地圖」，就看得到這趟旅行。')),
+      h('p', { class: 'mut sm', style: 'margin-top:8px' }, '之後改了行程，Google 那邊不會跟著變，要重新下載和匯入。'));
+  }
   function more() {
     const t = S.trip, name = h('input', { class: 'field', id: 'm_name', value: t.title, maxlength: 30, 'aria-label': '旅行名稱' });
     sheet('這趟旅行', h('div', { style: 'margin-top:14px' }, name), btn('儲存名稱', () => { if (name.value.trim()) { t.title = name.value.trim(); save(); } shut(); render(); }, '', { style: 'width:100%;margin-top:10px' }), btn('重新挑景點', () => go('pick', { addTo: null, style: '', kind: '', city: t.cities ? 0 : null }), 'b2', { style: 'width:100%;margin-top:10px' }),
       !wide.matches && btn(t.draft ? '看 Funliday 草稿' : '請 Funliday 排一份草稿', () => { shut(); callDraft(); }, 'b2', { style: 'width:100%;margin-top:10px' }),
+      btn('存到 Google 地圖', toMyMaps, 'b2', { style: 'width:100%;margin-top:10px' }),
       !wide.matches && h('div', { class: 'bar', style: 'margin:14px 0 4px;flex-wrap:wrap' }, h('span', {}, '畫面顏色'), themeBtn(true)),
       btn('刪除這趟旅行', () => sheet('刪除這趟旅行？', h('p', {}, `「${t.title}」的安排會全部刪除，不能復原。`), h('div', { class: 'pair', style: 'margin-top:18px' }, btn('先不要', shut, 'b2'), btn('刪除', async () => { shut(); try { await Store.remove(t.trip_id); S.trips = await Store.list(); go('home'); toast('已刪除'); } catch (e) { toast(e.message); } }, 'red'))), 'red', { style: 'width:100%;margin-top:10px' }));
   }
