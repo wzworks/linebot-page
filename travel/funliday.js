@@ -1,0 +1,53 @@
+/* 問 Funliday：查地點、排行程草稿，轉成這個網站的景點。只在使用者按下按鈕時才查。
+   條款：https://mcp.funliday.com/terms（自己規劃旅行可以用，不能大量抓取或給別人用） */
+const Fun = (function () {
+  const SAY = { rate_limited: 'Funliday 查太多次了，請等幾分鐘再試。', busy: 'Funliday 現在很忙，請等一下再試。', daily_limit: 'Funliday 今天排行程的次數用完了，明天再試，或改用「找景點」。', service_paused: 'Funliday 暫停排行程，請改用「找景點」。' };
+  const DAY = ['sunday', 'monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday'], today = () => new Date().toLocaleDateString('sv');
+  const bad = r => new Error(SAY[r.code] || 'Funliday 現在查不到，請再試一次。');
+  const one = async (name, args) => { const r = (await Store.funliday([{ name: name, args: args }]))[0]; if (r.status === 'error') throw bad(r); return r; };
+  const page = id => 'https://www.funliday.com/pois/' + encodeURIComponent(id);
+  /** 每星期幾的營業時間，星期日開始；沒開是 null。沒有資料或全天開放回傳 undefined */
+  function week(o) {
+    if (!o || o.open_24_hours || !o.periods || !o.periods.length) return undefined;
+    return DAY.map(d => { const l = o.periods.filter(p => p.day === d); if (!l.length) return null; if (l.some(p => p.all_day)) return { open: '00:00', close: '23:59' }; const a = l.map(p => p.open).filter(Boolean).sort(), z = l.map(p => p.closes_next_day ? '23:59' : p.close).filter(Boolean).sort(); return { open: a[0] || '00:00', close: z[z.length - 1] || '23:59' }; });
+  }
+  function place(p, more) {
+    const id = String(p.id || p.place_id), food = /餐|食|咖啡|甜點|小吃|酒吧|eating|food|cafe/i.test([].concat(p.categories || [], p.category || []).join());
+    return Object.assign({ place_id: 'fun:' + id, name: String(p.name).slice(0, 60), local_name: p.original_name || '', lat: p.location ? p.location.lat : null, lng: p.location ? p.location.lng : null, kind: food ? 'food' : 'sight', styles: [], tags: [], minutes: p.suggested_visit_minutes || 60, reason: '', hours: null, week: week(p.opening_hours),
+      caution: p.may_be_closed ? 'Funliday 標示可能已歇業，先確認' : p.opening_hours ? '' : '開放時間待確認', confidence: p.may_be_closed ? 'unsure' : 'confirmed', sources: [{ title: 'Funliday', url: page(id), checked: today() }] }, more);
+  }
+  /** 查好幾個地點的位置和營業時間。查不到的就沒有 */
+  async function details(ids, step) {
+    const out = {}; let left = [...new Set(ids)], again = false;
+    while (left.length) {
+      const part = left.slice(0, 8), r = await Store.funliday(part.map(id => ({ name: 'get_place_details', args: { place_id: id } })));
+      const slow = r.map((x, i) => x.status === 'error' && /rate_limited|busy/.test(x.code) ? part[i] : null).filter(Boolean);
+      r.forEach((x, i) => { if (x.status === 'ok') out[part[i]] = x.place; });
+      left = left.slice(8);
+      if (slow.length) { // 太頻繁就照它說的時間等一次，還是不行就停
+        const wait = Math.max(5, ...r.map(x => x.retry_after_seconds || 0)); if (again || wait > 30) break;
+        again = true; left = slow.concat(left); await new Promise(ok => setTimeout(ok, wait * 1000));
+      }
+      if (step) step(Object.keys(out).length);
+    }
+    return out;
+  }
+  return {
+    details: details, place: place, page: page,
+    async search(q, at) {
+      const r = await one('search_places', { query: q.slice(0, 64), latitude: at.lat, longitude: at.lng, limit: 20 });
+      return (r.places || []).map(p => ({ fid: p.id, name: p.name, lat: p.location.lat, lng: p.location.lng, raw: p, what: [(p.categories || [])[0], p.city, p.may_be_closed ? '可能已歇業' : ''].filter(Boolean).join('・') })).filter(p => Plan.km(p, at) < 60);
+    },
+    /** 一個城市的草稿。ask(候選城市) 讓使用者選同名城市 */
+    async plan(city, start, days, car, ask, step) {
+      const args = { destination: city, start_date: start, day_count: days, transport_mode: car ? 'driving' : 'transit' }; let r = await one('plan_trip', args);
+      if (r.status === 'choose_destination') r = await one('plan_trip', Object.assign(args, { destination_city_id: await ask(r.candidates) }));
+      if (r.status === 'destination_not_found') throw new Error(`Funliday 找不到「${city}」，請改成城市名稱，例如「仙台」。`);
+      if (r.status !== 'ok') throw new Error(`Funliday 排不出「${city}」的行程，請改用「找景點」。`);
+      const stops = r.days.flatMap(d => d.stops), info = await details(stops.map(s => s.place_id), n => step(n, stops.length));
+      const make = s => { const d = info[s.place_id], p = place(Object.assign({ name: s.name || '未命名地點' }, d, { id: s.place_id, category: s.category })); if (s.stay_minutes) p.minutes = Math.max(15, s.stay_minutes); if (/lunch|dinner/.test(s.role || '')) { p.kind = 'food'; p.after = s.role === 'dinner' ? '17:30' : '11:30'; } p.at = s.start_time || ''; return p; };
+      const zone = Object.values(info).map(d => d.time_zone).find(Boolean), g = await one('get_city_guide', { city_id: r.destination.city_id }).catch(() => ({}));
+      return { days: r.days.map(d => d.stops.map(make)), timezone: zone || '', more: (g.sections || []).flatMap(s => s.items.filter(i => i.type === 'place' && i.location).map(i => place(i, { kind: s.section === 'must_eat_food' ? 'food' : 'sight', styles: ['classic'], reason: 'Funliday 城市指南推薦', caution: '開放時間待確認' }))) };
+    },
+  };
+})();

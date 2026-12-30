@@ -24,7 +24,7 @@ const Store = (function () {
   }
   async function call(page, data) {
     if (old()) await relogin();
-    const ctl = new AbortController(), timer = setTimeout(() => ctl.abort(), page === 'places' ? 180000 : 45000);
+    const ctl = new AbortController(), timer = setTimeout(() => ctl.abort(), page === 'places' ? 180000 : page === 'funliday' ? 90000 : 45000);
     try {
       const r = await fetch(CONFIG.api, { method: 'POST', signal: ctl.signal, body: JSON.stringify(Object.assign({ page: page, token: token }, data)) });
       const out = await r.json();
@@ -83,6 +83,14 @@ const Store = (function () {
     onLeave(f) { leave = f; },
     /** 重新登入回來後，拿回做到一半的東西。只拿一次，超過一天就不要。 */
     resume() { try { const w = JSON.parse(localStorage.getItem(RESUME)); localStorage.removeItem(RESUME); return w && Date.now() - w.at < 864e5 ? w : null; } catch (e) { return null; } },
+    /** 問 Funliday。calls：[{name, args}]，回傳一樣順序的結果 */
+    async funliday(calls) {
+      if (!remote()) throw new Error('預覽版不能問 Funliday。');
+      try { return (await call('funliday', { calls: calls })).results; }
+      catch (e) { throw e.code === 'bad' ? new Error('後端還沒更新，請先貼上新的後端程式並重新部署，才能問 Funliday。') : e; }
+    },
+    /** 只用公開資料，不經過 AI */
+    async raw(trip) { const f = await Find.collect(trip); return merge(f.places, { info: [], activities: [], visited: [] }); },
     /** Google 地圖的金鑰。後端還沒更新或沒有設定時是空的 */
     async mapKey() { return remote() ? (await call('mapkey', {}).catch(() => ({}))).key || '' : ''; },
     async list() { return remote() ? (await call('trips', {})).trips : local().trips; },

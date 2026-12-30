@@ -99,6 +99,8 @@ var Plan = (function () {
     day.first = null; day.walk = 0;
     day.stops.forEach(function (s) {
       s.warn = [];
+      var off = false;
+      if (s.week && day.date) { var w = s.week[new Date(day.date + 'T12:00:00Z').getUTCDay()]; off = !w; s.hours = w || null; } // 每星期幾的營業時間不一樣
       var g = null, move = isMove(s), real = move && !s.own && legs && legs[legKey(s.from, s.to, s.mode)];
       if (real) { s.minutes = up5(real.minutes); s.estimated = false; }
       if (move) s.reason = say(s);
@@ -116,6 +118,7 @@ var Plan = (function () {
         if (t > begin) s.warn.push('會晚 ' + (t - begin) + ' 分鐘到');
       } else {
         if (open !== null && open !== undefined && begin < open) begin = open;
+        if (s.after && toMin(s.after) > begin) begin = toMin(s.after); // 晚餐不要太早
         s.start = toHM(begin);
       }
       var gap = begin - t;
@@ -123,6 +126,7 @@ var Plan = (function () {
       var arrive = Math.max(t, begin);
       t = arrive + s.minutes;
       s.end = toHM(t);
+      if (off) s.warn.push('這天沒有開');
       if (close !== null && close !== undefined) {
         if (arrive >= close) s.warn.push('到的時候已經關門');
         else if (t > close) s.warn.push(toHM(close) + ' 關門，停留時間不夠');
@@ -188,7 +192,7 @@ var Plan = (function () {
 
   function toStop(p, id) {
     var s = { stop_id: id, minutes: p.minutes || 60, locked: false, next: null, warn: [] };
-    ['place_id', 'name', 'local_name', 'lat', 'lng', 'kind', 'styles', 'reason', 'caution', 'hours', 'confidence', 'sources', 'details', 'img'].forEach(function (k) { if (p[k] !== undefined) s[k] = p[k]; });
+    ['place_id', 'name', 'local_name', 'lat', 'lng', 'kind', 'styles', 'reason', 'caution', 'hours', 'confidence', 'sources', 'details', 'img', 'week', 'after'].forEach(function (k) { if (p[k] !== undefined) s[k] = p[k]; });
     return s;
   }
   function meal(name, id) { return { stop_id: id, place_id: null, name: name, kind: 'food', minutes: 60, locked: false, reason: '', hours: null, confidence: 'open', sources: [], next: null, warn: [] }; }
