@@ -45,6 +45,7 @@ const TripMap = (function () {
     const svg = el('svg', { viewBox: `0 0 ${W} ${H}`, role: 'img', 'aria-label': '路線簡圖' });
     x.roads.forEach(r => el('path', { d: 'M' + r.geometry.coordinates.map(p => X(p).toFixed(1) + ' ' + Y(p).toFixed(1)).join('L'), fill: 'none', stroke: r.properties.c, 'stroke-width': 4, 'stroke-dasharray': r.properties.ride ? '2 8' : 'none', 'stroke-linecap': 'round' }, svg));
     x.more.forEach(p => { const q = [p.lng, p.lat], e = el('circle', { class: 'spot', cx: X(q), cy: Y(q), r: 8, fill: '#8FA3AD', stroke: '#fff', 'stroke-width': 2, style: 'cursor:pointer' }, svg); e.addEventListener('click', () => box._want[1].tapMore(p)); });
+    (box._want[1].hits || []).forEach(p => { const q = [p.lng, p.lat], e = el('circle', { class: 'spot hit', cx: X(q), cy: Y(q), r: 9, fill: '#E0A526', stroke: '#fff', 'stroke-width': 2, style: 'cursor:pointer' }, svg); e.addEventListener('click', () => box._want[1].tapHit(p)); });
     x.pins.slice().sort((a, b) => (a.s.stop_id === sel) - (b.s.stop_id === sel)).forEach(p => { const q = [p.s.lng, p.s.lat], g = el('g', { style: 'cursor:pointer' }, svg); el('circle', { cx: X(q), cy: Y(q), r: p.s.stop_id === sel ? 19 : 14, fill: color(p.day), stroke: '#fff', 'stroke-width': 3 }, g); el('text', { x: X(q), y: Y(q) + 5, 'text-anchor': 'middle', 'font-weight': 800, 'font-size': 14, fill: '#fff' }, g).textContent = p.no; g.addEventListener('click', () => tap(p.s, p.day)); });
     box.querySelectorAll('svg.plain').forEach(e => e.remove()); svg.classList.add('plain'); box.prepend(svg);
   }
@@ -64,7 +65,7 @@ const TripMap = (function () {
   async function draw(box, o) {
     const x = shape(o.days, o.legs, o.show); x.more = o.more || [];
     box.classList.toggle('none', !x.pins.length);
-    box._want = [x, o];
+    box._want = [x, o]; box.classList.toggle('faded', !!o.hits);
     if (!x.pins.length) return;
     const dark = isDark();
     if (o.google) {
@@ -90,6 +91,7 @@ const TripMap = (function () {
       m.addImage('arrow', g.getImageData(0, 0, 32, 32), { pixelRatio: 2 });
       m.on('moveend', () => names(box)); new ResizeObserver(() => m.resize()).observe(box);
       box.querySelectorAll('svg.plain').forEach(e => e.remove()); div.style.opacity = 1; box._map = m; box._wait = false;
+      m.on('click', () => { if (!box.classList.contains('g')) box._want[1].blank(); });
       paint(box);
     } catch (e) { box._bad = true; box._wait = false; div.remove(); console.warn('地圖改用簡圖', e && e.message); }
   }
@@ -121,9 +123,15 @@ const TripMap = (function () {
       if (p.place_id === o.spot) { const t = document.createElement('span'); t.textContent = p.name.slice(0, 12); b.append(t); }
       return new maplibregl.Marker({ element: b }).setLngLat([p.lng, p.lat]).addTo(m);
     });
+    (o.hits || []).forEach(p => {
+      const on = !!o.hit && o.hit.lat === p.lat && o.hit.lng === p.lng, b = document.createElement('button'); b.type = 'button'; b.className = 'spot hit' + (on ? ' on' : ''); b.setAttribute('aria-label', '找到的地點，' + p.name); b.title = p.name; b.addEventListener('click', e => { e.stopPropagation(); box._want[1].tapHit(p); });
+      if (on) { const t = document.createElement('span'); t.textContent = p.name.slice(0, 12); b.append(t); }
+      box._more.push(new maplibregl.Marker({ element: b }).setLngLat([p.lng, p.lat]).addTo(m));
+    });
     if (x.home) box._pins.push(pin('home', '住', '住宿：' + x.home.name, x.home, '#1E3340'));
     const key = o.show + '|' + x.pins.map(p => p.s.stop_id).sort().join() + '|' + !!o.free;
-    if (box._fit !== key) { box._fit = key; m.resize(); m.fitBounds(bounds(x), { padding: o.pad || { top: 46, bottom: 46, left: 60, right: 64 }, maxZoom: 15, duration: 0 }); }
+    if (o.hitNo) { box._fit = key; if (box._hit !== o.hitNo) { box._hit = o.hitNo; const a = o.hits.map(p => p.lng), b = o.hits.map(p => p.lat); m.resize(); m.fitBounds([[Math.min(...a), Math.min(...b)], [Math.max(...a), Math.max(...b)]], { padding: { top: (o.pad || { top: 40 }).top, bottom: o.pad ? Math.round(box.clientHeight * .42) : 40, left: 40, right: 56 }, maxZoom: 16, duration: 0 }); } }
+    else if (box._fit !== key) { box._fit = key; m.resize(); m.fitBounds(bounds(x), { padding: o.pad || { top: 46, bottom: 46, left: 60, right: 64 }, maxZoom: 15, duration: 0 }); }
     names(box);
   }
   /** 預覽版底圖沒有地名，補幾個，太靠近圖釘的不放 */
@@ -144,5 +152,11 @@ const TripMap = (function () {
       box._names.push(new maplibregl.Marker({ element: e }).setLngLat([lng, lat]).addTo(m)); return box._names.length >= 14;
     });
   }
-  return { draw: draw, color: color, towns: [] };
+  /** 地圖現在看的範圍：中心和半徑（公尺） */
+  function view(box) {
+    if (!box) return null; const g = box.classList.contains('g') && box._g, m = g || box._map; if (!m || !m.getBounds()) return null;
+    const c = m.getCenter(), b = m.getBounds(), n = b.getNorthEast(), lat = g ? c.lat() : c.lat, lng = g ? c.lng() : c.lng, up = g ? n.lat() : n.lat, right = g ? n.lng() : n.lng;
+    return { lat: lat, lng: lng, r: Math.min((up - lat) * 111000, (right - lng) * 111000 * Math.cos(lat * Math.PI / 180)) };
+  }
+  return { view: view, draw: draw, color: color, towns: [] };
 })();

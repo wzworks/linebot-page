@@ -32,7 +32,7 @@ const GMap = (function () {
         box._g = new google.maps.Map(div, { center: { lat: x.pins[0].s.lat, lng: x.pins[0].s.lng }, zoom: 13, mapTypeControl: false, streetViewControl: false, fullscreenControl: false, rotateControl: false, clickableIcons: true, zoomControlOptions: { position: google.maps.ControlPosition.RIGHT_TOP } });
         // 帳單停用或超過上限時，Google 會在地圖上蓋一個錯誤視窗，看到就改用原本的地圖
         const eye = new MutationObserver(() => { if (div.querySelector('.gm-err-container,.dismissButton')) { eye.disconnect(); broke('帳單或額度'); } }); eye.observe(div, { childList: true, subtree: true }); setTimeout(() => eye.disconnect(), 60000);
-        box._g.addListener('click', e => { if (!e.placeId) return; e.stop(); box._want[1].poi({ id: e.placeId, lat: e.latLng.lat(), lng: e.latLng.lng() }); });
+        box._g.addListener('click', e => { if (!e.placeId) return box._want[1].blank(); e.stop(); box._want[1].poi({ id: e.placeId, lat: e.latLng.lat(), lng: e.latLng.lng() }); });
       }
       const m = box._g, now = box._want; x = now[0]; o = now[1]; if (!o.google) return true;
       m.setOptions({ gestureHandling: o.free ? 'greedy' : 'cooperative', styles: dark ? DARK : [], backgroundColor: dark ? '#1C2B34' : '#E9EFEC' });
@@ -47,9 +47,11 @@ const GMap = (function () {
       const tag = (b, s) => { const t = document.createElement('span'); t.textContent = s.length > 12 ? s.slice(0, 11) + '…' : s; b.append(t); };
       x.more.forEach(p => { const on = p.place_id === o.spot, b = pin('spot' + (on ? ' on' : ''), '', '推薦景點，' + p.name, p, '', () => box._want[1].tapMore(p), on ? 5 : 1); b.title = p.name; if (on) tag(b, p.name); });
       x.pins.forEach(p => { const on = p.s.stop_id === o.sel, b = pin('pin' + (on ? ' on' : ''), p.no, `第 ${p.day + 1} 天第 ${p.no} 個，${p.s.name}`, p.s, color(p.day), () => box._want[1].tap(p.s, p.day), on ? 6 : 3); if (on) tag(b, p.s.name); });
+      (o.hits || []).forEach(p => { const on = !!o.hit && o.hit.lat === p.lat && o.hit.lng === p.lng, b = pin('spot hit' + (on ? ' on' : ''), '', '找到的地點' + (p.name ? '，' + p.name : ''), p, '', () => box._want[1].tapHit(p), on ? 8 : 7); if (on && p.name) tag(b, p.name); });
       if (x.home) pin('pin home', '住', '住宿：' + x.home.name, x.home, '#1E3340', null, 2);
       const k = o.show + '|' + x.pins.map(p => p.s.stop_id).sort().join() + '|' + !!o.free;
-      if (box._gfit !== k) { box._gfit = k; const [[w, s], [e, n]] = bounds(x); if (w === e && s === n) { m.setCenter({ lat: s, lng: w }); m.setZoom(15); } else m.fitBounds({ west: w, south: s, east: e, north: n }, o.pad || { top: 46, bottom: 46, left: 60, right: 64 }); }
+      if (o.hitNo) { box._gfit = k; if (box._ghit !== o.hitNo) { box._ghit = o.hitNo; const b = new google.maps.LatLngBounds(); o.hits.forEach(p => b.extend({ lat: p.lat, lng: p.lng })); if (o.hits.length < 2) { m.setCenter({ lat: o.hits[0].lat, lng: o.hits[0].lng }); m.setZoom(16); } else m.fitBounds(b, { top: (o.pad || { top: 40 }).top, bottom: o.pad ? Math.round(box.clientHeight * .42) : 40, left: 40, right: 56 }); } }
+      else if (box._gfit !== k) { box._gfit = k; const [[w, s], [e, n]] = bounds(x); if (w === e && s === n) { m.setCenter({ lat: s, lng: w }); m.setZoom(15); } else m.fitBounds({ west: w, south: s, east: e, north: n }, o.pad || { top: 46, bottom: 46, left: 60, right: 64 }); }
       return true;
     } catch (e) { broke(e && e.message); return false; }
   }
@@ -63,5 +65,16 @@ const GMap = (function () {
     }).catch(() => { e.textContent = 'Google 的介紹現在讀不到，還是可以加入行程。'; });
     return e;
   }
-  return { set(k) { key = k || ''; }, ok: () => !!key && !bad, onFail(f) { fail = f; }, draw: draw, card: card };
+  /** Google 的搜尋結果清單（名稱、評分、照片）。清單的內容讀不到，只拿得到編號和位置，用來畫點 */
+  function search(q, at, n, done, pick) {
+    const e = document.createElement('div'), it = p => ({ id: p.id, lat: p.location.lat(), lng: p.location.lng() }), bad = () => done([], 'Google 現在查不到，請再試一次。');
+    google.maps.importLibrary('places').then(() => {
+      e.innerHTML = '<gmp-place-search selectable truncation-preferred><gmp-place-content-config><gmp-place-media></gmp-place-media><gmp-place-rating></gmp-place-rating><gmp-place-type></gmp-place-type><gmp-place-open-now-status></gmp-place-open-now-status><gmp-place-attribution></gmp-place-attribution></gmp-place-content-config><gmp-place-text-search-request></gmp-place-text-search-request></gmp-place-search>';
+      const s = e.firstChild, r = s.querySelector('gmp-place-text-search-request');
+      s.addEventListener('gmp-load', () => done((s.places || []).filter(p => p.location).map(it))); s.addEventListener('gmp-error', bad); s.addEventListener('gmp-select', v => { if (v.place && v.place.location) pick(it(v.place)); });
+      r.maxResultCount = n; r.locationBias = { center: { lat: at.lat, lng: at.lng }, radius: Math.max(300, Math.min(at.r, 15000)) }; r.textQuery = q;
+    }).catch(bad);
+    return e;
+  }
+  return { search: search, set(k) { key = k || ''; }, ok: () => !!key && !bad, onFail(f) { fail = f; }, draw: draw, card: card };
 })();

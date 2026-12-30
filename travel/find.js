@@ -296,6 +296,32 @@ var Find = (function () {
       r = await get('https://nominatim.openstreetmap.org/search?' + qs({ format: 'jsonv2', q: name, limit: 1, 'accept-language': 'zh-TW' }), {}, 8000);
       return r[0] ? { lat: +r[0].lat, lng: +r[0].lon, far: Math.round(km({ lat: +r[0].lat, lng: +r[0].lon }, c)), where: r[0].display_name } : null;
     },
+    /** 地圖上可以只看哪幾類。q：給 Google 搜尋的字；o：OpenStreetMap 的標籤 */
+    CATS: [
+      { k: 'eat', name: '吃的', q: '餐廳', o: ['[amenity~"^(restaurant|fast_food|food_court)$"]'] }, { k: 'cafe', name: '咖啡甜點', q: '咖啡廳 甜點', o: ['[amenity=cafe]', '[shop~"^(bakery|confectionery|pastry)$"]'] },
+      { k: 'sight', name: '景點', q: '觀光景點', o: ['[tourism~"^(attraction|viewpoint|theme_park|zoo|aquarium)$"]', '[historic~"^(castle|monument|ruins)$"]'] }, { k: 'temple', name: '神社寺廟', q: '神社 寺廟', o: ['[amenity=place_of_worship][religion~"buddhist|shinto|taoist|chinese_folk|confucian"]'] },
+      { k: 'mall', name: '百貨公司', q: '百貨公司 購物中心', o: ['[shop~"^(department_store|mall)$"]'] }, { k: 'museum', name: '博物館', q: '博物館 美術館', o: ['[tourism~"^(museum|gallery)$"]'] },
+      { k: 'park', name: '公園', q: '公園', o: ['[leisure~"^(park|garden)$"]'] }, { k: 'onsen', name: '溫泉', q: '溫泉', o: ['[amenity=public_bath]', '[natural=hot_spring]'] },
+      { k: 'market', name: '市場商店街', q: '市場 商店街', o: ['[amenity=marketplace]'] }, { k: 'mart', name: '超商超市', q: '便利商店 超市', o: ['[shop~"^(convenience|supermarket)$"]'] },
+      { k: 'drug', name: '藥妝', q: '藥妝店', o: ['[shop~"^(chemist|cosmetics)$"]', '[amenity=pharmacy]'] }, { k: 'station', name: '車站', q: '車站', o: ['[railway=station]'] }, { k: 'school', name: '學校', q: '學校 大學', o: ['[amenity~"^(university|college|school)$"]'] },
+    ],
+    /** 用 OpenStreetMap 找附近的一類地方，或搜尋文字。按一次只查一次 */
+    async around(c, at) {
+      var r = Math.round(Math.max(400, Math.min(at.r, 3000))), l, i, e;
+      if (!c.o) {
+        var k = Math.max(at.r, 3000) / 111000;
+        l = await get('https://nominatim.openstreetmap.org/search?' + qs({ format: 'jsonv2', q: c.q, limit: 20, 'accept-language': 'zh-TW', viewbox: [at.lng - k, at.lat + k, at.lng + k, at.lat - k].join(), bounded: 1 }), {}, 10000);
+        return l.map(function (x) { return { name: String(x.name || x.display_name.split(',')[0]).slice(0, 40), what: x.display_name.split(/[,，]\s*/).slice(1, 3).join('、'), lat: +x.lat, lng: +x.lon }; });
+      }
+      var q = '[out:json][timeout:20];(' + c.o.map(function (t) { return 'nwr[name]' + t + '(around:' + r + ',' + at.lat.toFixed(5) + ',' + at.lng.toFixed(5) + ');'; }).join('') + ');out tags center 150;';
+      for (i = 0; i < OVER.length; i++) try { l = (await get(OVER[i], { method: 'POST', body: new URLSearchParams({ data: q }) }, 25000)).elements; if (l) break; } catch (x) { e = x; }
+      if (!l) throw e || new Error('empty');
+      var seen = {};
+      return l.map(function (x) { var t = x.tags, p = x.center || x; return { name: String(t['name:zh-Hant'] || t['name:zh'] || t.name).slice(0, 40), what: t.name, lat: p.lat, lng: p.lon, _w: t.wikidata ? 1 : 0 }; })
+        .filter(function (p) { var o = seen[p.name]; if (typeof p.lat !== 'number' || (o && km(o, p) < 0.2)) return false; seen[p.name] = p; return true; })
+        .sort(function (a, b) { return b._w - a._w || km(a, at) - km(b, at); }).slice(0, 40)
+        .map(function (p) { var m = Math.round(km(p, at) * 100) * 10; return { name: p.name, what: (p.what !== p.name ? p.what + '・' : '') + '離這裡 ' + (m < 1000 ? m + ' 公尺' : (m / 1000).toFixed(1) + ' 公里'), lat: p.lat, lng: p.lng }; });
+    },
     /** 地圖上按的位置叫什麼（OpenStreetMap）。道路、行政區這種不算 */
     async here(at) {
       var r = await get('https://nominatim.openstreetmap.org/reverse?' + qs({ format: 'jsonv2', lat: at.lat, lon: at.lng, zoom: 18, 'accept-language': 'zh-TW' }), {}, 8000);
