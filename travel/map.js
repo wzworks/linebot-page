@@ -4,8 +4,6 @@ const TripMap = (function () {
   /** 頁面上用的顏色，深淺色會自己換；hue 是地圖路線要用的實際色碼 */
   const color = i => 'var(--d' + i % COLORS.length + ')', hue = (i, dark) => COLORS[i % COLORS.length][dark ? 1 : 0];
   const LABEL = [['京都車站', 34.9858, 135.7588], ['祇園', 35.0037, 135.7751], ['嵐山', 35.0114, 135.6700], ['伏見', 34.9355, 135.7610], ['大原', 35.1200, 135.8290], ['鞍馬', 35.1140, 135.7710], ['金閣寺一帶', 35.0370, 135.7290]];
-  /** 看自己的顏色變數，不看 color-scheme：有些瀏覽器設定或擴充功能會改掉它，地圖就會和頁面不一樣 */
-  const isDark = () => getComputedStyle(document.documentElement).getPropertyValue('--mode').trim() === 'dark';
   let lib = null;
   function load() {
     if (window.maplibregl) return Promise.resolve();
@@ -67,8 +65,8 @@ const TripMap = (function () {
 
   /** o：{days, legs, show：[第幾天…], sel, tap, free：可以單指拖動, pad} */
   async function draw(box, o) {
-    const dark = isDark(), x = shape(o.days, o.legs, o.show, dark); x.more = o.more || [];
-    box.classList.toggle('none', !x.pins.length);
+    const dark = !!o.dark, x = shape(o.days, o.legs, o.show, dark); x.more = o.more || [];
+    box.classList.toggle('none', !x.pins.length); box.dataset.look = dark ? 'dark' : 'light'; // 地圖的深淺自己設定，不跟頁面；圓點和標籤的顏色也跟著地圖
     box._want = [x, o];
     if (!x.pins.length) return;
     if (o.google) {
