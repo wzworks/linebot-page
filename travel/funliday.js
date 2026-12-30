@@ -45,6 +45,14 @@ const Fun = (function () {
       const r = await one('search_places', { query: q.slice(0, 64), latitude: at.lat, longitude: at.lng, limit: 20 });
       return (r.places || []).map(p => ({ fid: p.id, name: p.name, lat: p.location.lat, lng: p.location.lng, raw: p, what: [(p.categories || [])[0], p.city, p.may_be_closed ? '可能已歇業' : ''].filter(Boolean).join('・') })).filter(p => Plan.km(p, at) < 60);
     },
+    /** 不是城市的地方（例如阿寒湖）：找那一帶可以去的點，讓 Funliday 排進去。離這趟太遠的同名地方不算 */
+    async around(name, at, n) {
+      const norm = s => String(s || '').normalize('NFKC').toLowerCase().replace(/\s/g, ''), q = norm(name), r = await one('search_places', { query: name.slice(0, 64), latitude: at.lat, longitude: at.lng, limit: 20 });
+      const hit = (r.places || []).filter(p => p.location && Plan.km(p.location, at) < 700 && [p.name, p.original_name].some(x => norm(x).includes(q))), top = hit.find(p => [p.name, p.original_name].some(x => norm(x) === q)) || hit[0]; if (!top) return null;
+      const no = /住宿|交通|車站|停車|便利|購物|超市|服務處|學校|辦公|消防|醫|加油/, not = /羅森|lawson|seicomart|7-eleven|全家|停車場|駐車場|飯店|酒店|旅館|ホテル|巴士|バス|車站|駅|bc|支店|郵局|消防|林道/i;
+      const l = hit.filter(p => p === top || Plan.km(p.location, top.location) < 25 && !no.test((p.categories || []).join()) && !not.test(norm(p.name)));
+      return { at: { lat: top.location.lat, lng: top.location.lng }, exact: norm(top.name) === q || norm(top.original_name) === q, ids: [top].concat(l.filter(p => p !== top)).slice(0, Math.max(3, n * 3)).map(p => String(p.id)) };
+    },
     /** 補位置：先用編號問，問不到再用名稱找，只收編號一樣的，不會配到同名的別處。回傳 編號 → 地點 */
     async locate(list, at, step) {
       const info = await details(list.map(x => x.id), step), out = {}, rest = list.filter(x => !info[x.id]).slice(0, 8); Object.keys(info).forEach(id => { out[id] = place(Object.assign({}, info[id], { id: id })); });
@@ -65,8 +73,8 @@ const Fun = (function () {
       const info = await details(hit.filter(Boolean).map(p => p.id)); hit.forEach((p, i) => { if (p) out[i].place = place(Object.assign({}, p, info[p.id])); }); return out;
     },
     /** 一個城市的草稿。ask(候選城市) 讓使用者選同名城市 */
-    async plan(city, start, days, car, ask, step, must) {
-      const args = { destination: city, start_date: start, day_count: days, transport_mode: car ? 'driving' : 'transit' }; if (must && must.length) args.must_visit_place_ids = must.slice(0, 20); let r = await one('plan_trip', args);
+    async plan(city, start, days, car, ask, step, must, far) {
+      const args = { destination: city, start_date: start, day_count: days, transport_mode: car ? 'driving' : 'transit' }; if (must && must.length) args.must_visit_place_ids = must.slice(0, 20); if (far) args.allow_far_place_ids = args.must_visit_place_ids; let r = await one('plan_trip', args);
       if (r.status === 'choose_destination') r = await one('plan_trip', Object.assign(args, { destination_city_id: await ask(r.candidates) }));
       if (r.status === 'destination_not_found') throw Object.assign(new Error(`Funliday 找不到「${city}」，請改成城市名稱，例如「仙台」。`), { code: 'noplace' });
       if (r.status !== 'ok') throw new Error(`Funliday 排不出「${city}」的行程，請改用「找景點」。`);

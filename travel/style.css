@@ -184,3 +184,4 @@ main:has(.tp)~#toast{bottom:calc(20px + env(safe-area-inset-bottom))}@media(min-
 .phone .titlebar{flex:1}.phone .words{flex:1 1 0}.phone .board>.tools{padding:0 12px 10px;overflow-x:auto;scrollbar-width:none}.phone .rename{min-height:32px;margin-left:-4px;padding:0 4px}
 .tripcard{position:relative}.del{position:absolute;right:10px;bottom:12px;width:44px;height:44px;color:var(--mut)}.del:hover{color:var(--rust)}.tripcard .trip>div{padding-right:62px}
 .tools .btn{flex:none}.words h1:has(.field){height:44px;padding:2px}.words h1:has(.field)+p{margin-top:3px}
+.dride{display:flex;align-items:center;gap:7px;margin:8px 0;padding:8px 12px;border-radius:10px;background:var(--soft2);font-weight:600}.dride svg{width:18px;height:18px;flex:none}

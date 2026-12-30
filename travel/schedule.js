@@ -68,15 +68,23 @@ var Plan = (function () {
     return out;
   }
   /** 城市和城市之間怎麼去。很遠而且可以搭車時，用大眾運輸估。 */
-  function hop(a, b, transport) { var m = modes(transport); return estimate(a, b, km(a, b) > 120 && m.indexOf('transit') >= 0 ? ['transit'] : m); }
+  function hop(a, b, transport, slow) {
+    var m = modes(transport), g = estimate(a, b, km(a, b) > 120 && m.indexOf('transit') >= 0 ? ['transit'] : m), north = function (p) { return p.lat > 41.3 && p.lat < 45.6 && p.lng > 139.3 && p.lng < 146; };
+    // 北海道裡面和鄉下沒有新幹線，用一般道路的速度估，寧可多留時間
+    if ((slow || g.mode === 'car' || north(a) && north(b)) && km(a, b) > 40) g = Object.assign({}, g, { minutes: Math.max(g.minutes, up5(km(a, b) * 1.35 / 65 * 60)) });
+    return g;
+  }
+  /** 草稿裡某幾天改去別的地方：去和回來那天要有一段交通 */
+  function detourMove(r, id) { return { stop_id: 'm_x' + id, extra: true, place_id: null, name: r.from.name + ' → ' + r.to.name, lat: null, lng: null, kind: 'move', hop: ['x' + id, 'y' + id], from: r.from, to: r.to, mode: r.mode, minutes: r.minutes, estimated: true, note: '', locked: false, reason: '', hours: null, confidence: 'own', sources: [], next: null, warn: [] }; }
   function say(s) { return MODE[s.mode] + (s.estimated ? '約 ' : ' ') + (s.minutes >= 60 ? Math.floor(s.minutes / 60) + ' 小時' + (s.minutes % 60 ? ' ' + s.minutes % 60 + ' 分' : '') : s.minutes + ' 分') + (s.note ? '・' + s.note : s.estimated ? '・估計' : ''); }
   /** 走好幾個地方時，換城市那天要有一段交通。放在當天或前一天都可以，多的拿掉，少的補上。 */
   function link(trip) {
     var c = trip.cities, had = {}; if (!c || c.length < 2) return;
-    trip.days.forEach(function (d) { d.stops.forEach(function (s) { if (isMove(s)) had[s.hop.join()] = s; }); });
+    trip.days.forEach(function (d) { d.stops.forEach(function (s) { if (isMove(s) && !s.extra) had[s.hop.join()] = s; }); });
     trip.days.forEach(function (d, i) {
       var y = trip.days[i - 1], z = trip.days[i + 1], key = y && y.city !== d.city ? [y.city, d.city].join() : '', next = z && z.city !== d.city ? [d.city, z.city].join() : '', seen = {};
-      d.stops = d.stops.filter(function (s) { if (!isMove(s)) return true; var k = s.hop.join(); if ((k !== key && k !== next) || seen[k]) return false; return seen[k] = true; });
+      d.stops = d.stops.filter(function (s) { if (!isMove(s) || s.extra) return true; // extra：那幾天改去別的地方
+        var k = s.hop.join(); if ((k !== key && k !== next) || seen[k]) return false; return seen[k] = true; });
       if (!key || d.stops.concat(y.stops).some(function (s) { return isMove(s) && s.hop.join() === key; })) return;
       var a = c[y.city], b = c[d.city], at = function (x) { return { name: x.place, lat: x.center.lat, lng: x.center.lng }; }, s = had[key], g = hop(a.center, b.center, trip.settings.transport);
       s = s ? Object.assign({}, s) : { stop_id: 'm_' + key.replace(',', '_') + '_' + Date.now().toString(36), place_id: null, name: a.place + ' → ' + b.place, lat: null, lng: null, kind: 'move', hop: [y.city, d.city], from: at(a), to: at(b), mode: g.mode, minutes: g.minutes, estimated: true, note: '', locked: false, reason: '', hours: null, confidence: 'own', sources: [], next: null, warn: [] };
@@ -331,6 +339,6 @@ var Plan = (function () {
       d.stops.splice(at, 0, s);
     });
   }
-  return { blind: blind, wake: wake, isMove: isMove, path: path, link: link, say: say, PACE: PACE, KINDS: KINDS, STYLES: STYLES, MODE: MODE, toMin: toMin, toHM: toHM, km: km, hasPos: hasPos, estimate: estimate, modes: modes, dayModes: dayModes, legKey: legKey, sunset: sunset, reflow: reflow, order: order, arrange: arrange, smoother: smoother, pick: pick, build: build, toStop: toStop, kml: kml, center: center };
+  return { blind: blind, wake: wake, isMove: isMove, path: path, link: link, say: say, PACE: PACE, KINDS: KINDS, STYLES: STYLES, MODE: MODE, toMin: toMin, toHM: toHM, km: km, hasPos: hasPos, estimate: estimate, modes: modes, dayModes: dayModes, legKey: legKey, sunset: sunset, reflow: reflow, order: order, arrange: arrange, smoother: smoother, pick: pick, build: build, toStop: toStop, kml: kml, hop: hop, detourMove: detourMove, center: center };
 })();
 if (typeof module !== 'undefined') module.exports = Plan;
