@@ -67,6 +67,12 @@ const TripMap = (function () {
     box._want = [x, o];
     if (!x.pins.length) return;
     const dark = isDark();
+    if (o.google) {
+      if (box.clientWidth && !box._g) sketch(box, x, o.sel, o.tap);
+      if (await GMap.draw(box, x, o, color, dark, bounds)) { box.classList.toggle('g', !!box._want[1].google); return; }
+      if (box._want[1] !== o) return;
+    }
+    if (box.classList.contains('g')) { box.classList.remove('g'); box._fit = ''; }
     if (box._map && box._dark !== dark) { box._map.remove(); box._map = null; box._pins = []; box._fit = ''; box.querySelectorAll('.gl').forEach(e => e.remove()); }
     if (box._map) return paint(box);
     if (box.clientWidth) sketch(box, x, o.sel, o.tap);

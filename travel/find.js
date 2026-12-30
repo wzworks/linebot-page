@@ -296,6 +296,12 @@ var Find = (function () {
       r = await get('https://nominatim.openstreetmap.org/search?' + qs({ format: 'jsonv2', q: name, limit: 1, 'accept-language': 'zh-TW' }), {}, 8000);
       return r[0] ? { lat: +r[0].lat, lng: +r[0].lon, far: Math.round(km({ lat: +r[0].lat, lng: +r[0].lon }, c)), where: r[0].display_name } : null;
     },
+    /** 地圖上按的位置叫什麼（OpenStreetMap）。道路、行政區這種不算 */
+    async here(at) {
+      var r = await get('https://nominatim.openstreetmap.org/reverse?' + qs({ format: 'jsonv2', lat: at.lat, lon: at.lng, zoom: 18, 'accept-language': 'zh-TW' }), {}, 8000);
+      if (!r || !r.name || /^(highway|place|boundary|landuse|railway)$/.test(r.category)) return null;
+      var p = { lat: +r.lat, lng: +r.lon }; return Object.assign({ name: String(r.name).slice(0, 40) }, km(p, at) < 0.15 ? p : { lat: at.lat, lng: at.lng });
+    },
     /** 舊行程補照片：從整理好的資料用編號找。有補到就回傳 true */
     async fill(trip) {
       var need = {}, n = 0, all = trip.days.reduce(function (l, d) { return l.concat(d.stops); }, trip.candidates || []);

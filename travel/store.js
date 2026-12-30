@@ -83,6 +83,8 @@ const Store = (function () {
     onLeave(f) { leave = f; },
     /** 重新登入回來後，拿回做到一半的東西。只拿一次，超過一天就不要。 */
     resume() { try { const w = JSON.parse(localStorage.getItem(RESUME)); localStorage.removeItem(RESUME); return w && Date.now() - w.at < 864e5 ? w : null; } catch (e) { return null; } },
+    /** Google 地圖的金鑰。後端還沒更新或沒有設定時是空的 */
+    async mapKey() { return remote() ? (await call('mapkey', {}).catch(() => ({}))).key || '' : ''; },
     async list() { return remote() ? (await call('trips', {})).trips : local().trips; },
     async get(id) { return remote() ? (await call('trip', { trip_id: id })).trip : local().trips.find(t => t.trip_id === id); },
     async save(trip) {

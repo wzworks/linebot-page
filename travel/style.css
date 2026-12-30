@@ -146,3 +146,6 @@ label>span{display:block;font-size:14px;color:var(--mut);margin:0 0 4px 4px}
 .full.gmap{display:flex;flex-direction:column}.gmap iframe{flex:1;width:100%;border:0;background:var(--sea)}.gbar{padding:12px 16px calc(12px + env(safe-area-inset-bottom));background:var(--card)}.gadd{display:flex;gap:8px;margin-top:8px}.gadd .field{flex:1;background:var(--soft)}.gadd .btn{flex:none;padding:0 18px}
 @media(min-width:1000px){.full.gmap{left:auto;width:max(420px,var(--map,40%));box-shadow:-4px 0 18px #0003}}
 .pin{z-index:2}
+.mapbox>.gg{position:absolute;inset:0}.mapbox.g>.gl,.mapbox.g>svg.plain{display:none}.mapbox:not(.g)>.gg{visibility:hidden}.gg .pin,.gg .spot{position:absolute}
+.gcard{min-height:96px;margin-bottom:8px;font-size:15px;color:var(--mut)}.gcard gmp-place-details-compact{width:100%;border:0;padding:0;background:transparent}.over .field,.mapinfo .field{background:var(--soft)}
+.mapbox.g~.over.low{bottom:calc(34px + env(safe-area-inset-bottom))}
