@@ -178,10 +178,11 @@ main:has(.tp)~#toast{bottom:calc(20px + env(safe-area-inset-bottom))}@media(min-
 .titlebar{display:flex;flex-wrap:wrap;align-items:center;gap:8px 16px;min-width:0}.titlebar .words{flex:1 1 210px;min-width:0}.tools{display:flex;gap:8px;flex:none}
 .rename{display:inline-flex;align-items:center;gap:8px;max-width:100%;min-height:36px;margin:-2px 0 -2px -8px;padding:0 8px;border-radius:10px;font:inherit;color:inherit;text-align:left}.rename span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.rename svg{flex:none;width:17px;height:17px;color:var(--mut)}.rename:hover{background:var(--soft)}
 .words h1 .field{min-height:40px;height:40px;padding:0 10px;margin:0;font-size:20px;font-weight:700;width:100%;max-width:420px}.words h1:has(.field){overflow:visible}
-.views{display:flex;gap:6px;flex:none}.views button{display:inline-flex;align-items:center;gap:6px;min-height:40px;padding:0 13px;border-radius:12px;border:1px solid var(--line);color:var(--mut);background:var(--card);font-size:15px;font-weight:600;white-space:nowrap}.views button[aria-pressed=true]{color:var(--ink);background:var(--soft2);border-color:var(--main)}.views svg{width:18px;height:18px}.corner .views button{box-shadow:var(--shadow)}
+.views{display:flex;gap:6px;flex:none}.views button{display:inline-flex;align-items:center;gap:6px;min-height:40px;padding:0 13px;border-radius:12px;border:1px solid var(--line);color:var(--mut);background:var(--card);font-size:15px;font-weight:600;white-space:nowrap}.views button[aria-pressed=true]{color:var(--ink);background:var(--soft2);border-color:var(--main)}.views svg{width:18px;height:18px}.side>.views button{box-shadow:var(--shadow)}
 .sub{flex-wrap:wrap;row-gap:8px}
 .tp.folded.noplan{grid-template-columns:28px minmax(0,1fr)}.noplan>.board{display:none}
 .phone .titlebar{flex:1}.phone .words{flex:1 1 0}.phone .board>.tools{padding:0 12px 10px;overflow-x:auto;scrollbar-width:none}.phone .rename{min-height:32px;margin-left:-4px;padding:0 4px}
 .tripcard{position:relative}.del{position:absolute;right:10px;bottom:12px;width:44px;height:44px;color:var(--mut)}.del:hover{color:var(--rust)}.tripcard .trip>div{padding-right:62px}
 .tools .btn{flex:none}.words h1:has(.field){height:44px;padding:2px}.words h1:has(.field)+p{margin-top:3px}
 .dride{display:flex;align-items:center;gap:7px;margin:8px 0;padding:8px 12px;border-radius:10px;background:var(--soft2);font-weight:600}.dride svg{width:18px;height:18px;flex:none}
+.side>.views{position:absolute;z-index:5;left:12px;top:124px}
