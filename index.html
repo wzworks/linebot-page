@@ -257,6 +257,15 @@ h2 small{font-weight:400;font-size:13px;color:var(--mut)}
 /* 可以點的時間 */
 .soon button{background:var(--soft);border-radius:10px;padding:10px 0;text-align:center;font-size:18px;font-weight:700;font-variant-numeric:tabular-nums}.soon.two{grid-template-columns:repeat(2,1fr)}.soon.two button{font-size:15px;padding:10px 4px}
 .hour>b{align-self:flex-start}.hour>div{flex:1;min-width:0}.tms{display:flex;flex-wrap:wrap;gap:4px}.tms button{padding:3px 8px;border-radius:8px;background:var(--soft)}.soon button[aria-expanded=true],.tms button[aria-expanded=true]{background:var(--main);color:var(--onmain)}
+/* 用地點找車：字放大，站在路上也看得清楚 */
+.answer{font-size:23px;font-weight:800;line-height:1.35;margin:16px 4px 10px}.answer small{display:block;font-size:14px;font-weight:400;color:var(--mut);margin-top:4px}
+.lift{border-left:6px solid var(--c)}.lift .big{display:flex;justify-content:space-between;align-items:baseline;gap:10px;flex-wrap:wrap}.lift .no{font-size:28px;font-weight:800;line-height:1.15;overflow-wrap:anywhere}.lift .eta{font-size:23px;font-weight:800;color:var(--main);white-space:nowrap;font-variant-numeric:tabular-nums}.lift .eta.off{font-size:16px;color:var(--mut);font-weight:600}
+.lift p{margin:4px 0 0;font-size:17px}.lift p.sub{color:var(--mut);font-size:15px}.lift p.warn{color:var(--coral);font-size:15px;font-weight:600}
+.acts{display:flex;gap:8px;margin-top:10px}.acts button{flex:1;background:var(--soft);padding:10px 6px;font-weight:700;font-size:15px}
+.at{font-size:19px;margin:18px 4px 8px;display:block}.at small{display:block}
+.spot{background:var(--soft);width:100%;padding:12px;font-weight:700;color:var(--main);margin-bottom:8px}a.more{display:block;border-radius:12px;text-align:center;text-decoration:none;color:var(--main)}
+#map{position:fixed;inset:0;z-index:8;background:#fff;display:flex;flex-direction:column}#map .bar{display:flex;gap:8px;align-items:center;padding:calc(8px + env(safe-area-inset-top)) 12px 8px;background:var(--card)}#map .bar b{flex:1;font-size:17px}#map .bar button{background:var(--soft);min-width:44px;height:44px;font-size:20px;font-weight:700}
+#map .pan{flex:1;overflow:auto;overscroll-behavior:contain;touch-action:pan-x pan-y;cursor:grab}#map img{display:block;width:100%;max-width:none;user-select:none;-webkit-user-drag:none}#map .from{margin:0;padding:8px 12px calc(8px + env(safe-area-inset-bottom));background:var(--card);font-size:13px;color:var(--mut)}#map .from a{color:var(--main)}
 /* 轉乘標籤 */
 :root{--ok:#2F7D4F;--ok2:#2B6CA3;--re:#B4600F;--bad:#B23B3B}
 .gap{display:flex;flex-wrap:wrap;gap:4px 10px;align-items:center}.gap b.tag{color:#fff;font-size:15px;padding:5px 11px;border-radius:9px}.tag.ok{background:var(--ok)}.tag.ok2{background:var(--ok2)}.tag.re{background:var(--re)}.tag.bad{background:var(--bad)}
@@ -286,6 +295,11 @@ button.hour{width:100%;text-align:left;border-radius:0}.hour[aria-expanded=true]
   <p class="version"></p>
 </div>
 <div id="note" role="status" hidden></div>
+<div id="map" role="dialog" aria-modal="true" aria-label="台北捷運路網圖" hidden>
+  <div class="bar"><b>台北捷運路網圖</b><button id="mapOut" type="button" aria-label="縮小">－</button><button id="mapIn" type="button" aria-label="放大">＋</button><button id="mapClose" type="button" aria-label="關閉">✕</button></div>
+  <div class="pan"></div>
+  <p class="from">圖片來源：<a href="https://www.metro.taipei/cp.aspx?n=73B51F32ED23C5E1" target="_blank" rel="noopener">台北捷運官網</a></p>
+</div>
 <div class="shade" id="shade" hidden></div>
 <div id="roll" role="dialog" aria-modal="true" aria-labelledby="rollAsk" hidden>
   <div class="head"><h3 id="rollAsk"></h3><button id="rollClose" type="button" aria-label="關閉">✕</button></div>
@@ -320,7 +334,7 @@ function note(text, stay) {
 }
 
 /* ---------- 版本 ---------- */
-const VERSION = 2026123105; // 每次更新都要加大：年月日加兩位流水號
+const VERSION = 2027010101; // 每次更新都要加大：年月日加兩位流水號
 const versionText = '版本 ' + String(VERSION).slice(4, 8) + '-' + Number(String(VERSION).slice(8));
 let touched = false;
 document.addEventListener('pointerdown', () => { touched = true; }, true);
@@ -944,6 +958,8 @@ $('turn').onclick=()=>{
 /* 看時刻表：每一步直接列在頁面上 */
 function steps(c){
   const o=c.steps,s=c.tt,go=c.go,again=()=>{c.dir=0;c.all=false;wipe(c.out);steps(c)};o.replaceChildren();name_(c);
+  const place_=c.way==='place',ways=el('div','dirs');[['place','用地點找車'],['route','選路線或車站']].forEach(x=>{const b=el('button','',x[1]);b.setAttribute('aria-pressed',c.way===x[0]);b.onclick=()=>{if(c.way===x[0])return;c.way=x[0];again()};ways.append(b)});o.append(ways);
+  c.when.hidden=place_;if(place_)return placeSteps(c);
   const can='HR'.includes(s.k),bar=byBar(c.by,k=>{c.by=k;c.time.clear();steps(c);c.bar.focus({preventScroll:true})});bar.hidden=!can;c.bar.replaceWith(bar);c.bar=bar;c.time.firstElementChild.textContent=can?byText(c.by):'從幾點開始看';
   const step=(title,val,reset)=>{const d=el('div','step'),h=el('h3','',title);if(val){h.textContent='';h.append(el('b','',val));const b=el('button','','更換');b.setAttribute('aria-label','更換'+title);b.onclick=reset;h.append(b)}d.append(h);o.append(d);return d};
   const grid=(box,cls,list,on,fn)=>{const g=el('div','grid '+cls);list.forEach(n=>{const b=el('button','',n);b.setAttribute('aria-pressed',n===on);b.onclick=()=>fn(n);g.append(b)});box.append(g)};
@@ -954,6 +970,7 @@ function steps(c){
   go.disabled=true;
   const areas=s.k==='B'?CITIES:s.k==='C'?AREAS:Object.keys(METRO),name=s.k==='M'?'哪裡的捷運':'地區';
   const a=step(name,s.city,()=>{s.city=s.route=s.from='';c.line='';again()});
+  if(s.k==='M'&&(!s.city||/^(台北|新北)/.test(s.city)))a.append(mapButton());
   if(!s.city)return grid(a,s.k==='M'?'two':'',areas,'',n=>{s.city=n;c.line=s.k==='M'?linesOf(n)[0]:'';again();const f=o.querySelector('input');if(f)f.focus({preventScroll:true})});
   if(s.k==='B'){
     const d=step('車號'),i=el('input','field');i.className+=' bus';i.placeholder='輸入車號，例如 154';i.autocomplete='off';i.setAttribute('aria-label','車號');i.value=s.route;const box=el('div','rows');d.append(i,box);
@@ -1108,6 +1125,182 @@ function table(c){
   v.append(el('p','ttl',hm(now)+(arr?' 以前抵達，最接近的在前':' 以後出發')));if(!next.length)v.append(el('p','hint',arr?'這個時間以前到不了':'沒有車了'));next.slice(0,6).forEach(t=>line1(v,t));if(next.length)v.append(el('p','hint','點一班車，看沿途停靠站和時間'+(s.k==='R'&&date===tw().slice(0,10)?liveText():'')));
   o.append(v,more(times.length));if(c.all){const w=el('div','trip');times.forEach(t=>line1(w,t));o.append(w)}
 }
+/* ---------- 用地點找車：我的地點、搭到哪裡 ---------- */
+const far_=m=>m<100?'不到 100 公尺':'直線約 '+(m<950?Math.round(m/50)*50+' 公尺':(m/1000).toFixed(1)+' 公里'),spot=p=>[p.lat,p.lon];
+const nearItems=c=>c.from?c.from.cities.map(city=>Object.assign({k:'near',city,lat:c.from.lat,lon:c.from.lon},c.wide?{wide:1}:{})):[];
+let RAIL=null;
+const rails=()=>RAIL||(RAIL=[].concat(HSR.map(n=>({k:'H',n,at:HPOS[n],name:'高鐵'+n+'站'})),TRA.map(x=>({k:'R',n:x.n,at:x.at,name:x.n+'火車站'})),...Object.keys(METRO).map(city=>[...new Set([].concat(...Object.values(METRO[city])))].map(n=>({k:'M',city,n,at:MPOS[city+n],name:'捷運'+n.replace(/站$/,'')+'站',sub:city})))));
+/** 邊打邊列的站名：先列這附近的公車真的會到的站，再列火車、高鐵、捷運站 */
+function known(c,key,q){
+  const l=[],seen={};
+  if(key==='to')nearItems(c).forEach(it=>{const d=got(it);if(!d)return;const on={};d.routes.forEach(r=>{const i=Math.min(...r[5].map(x=>x[0]));r[4].slice(i+1).forEach(k=>on[k]=1)});Object.keys(on).forEach(k=>{const x=d.stops[k];if(!seen[x[0]]){seen[x[0]]=1;l.push({name:x[0],raw:x[0],sub:'公車站，這附近有車到',p:{name:x[0],stop:1,lat:x[1],lon:x[2],cities:[]}})}})});
+  rails().forEach(x=>l.push({name:x.name,raw:x.n,sub:x.sub||'',p:{name:x.name,lat:x.at[0],lon:x.at[1],cities:[],rail:x}}));
+  const s=q.toLowerCase(),rank=x=>[x.raw,x.name].some(n=>n.toLowerCase()===s)?0:x.raw.toLowerCase().startsWith(s)?1:2;
+  return l.filter(x=>(x.raw+' '+x.name).toLowerCase().includes(s)).sort((a,b)=>rank(a)-rank(b)).map(x=>Object.assign(x,{exact:!rank(x)}));
+}
+function placeSteps(c){
+  const o=c.steps,go=c.go;go.hidden=false;go.disabled=!c.from&&!c.q.from;
+  const set=async(key,p)=>{
+    c[key]=p;c.q[key]='';c.wide=0;wipe(c.out);
+    if(key==='from'&&!p.cities.length){const it={k:'where',lat:p.lat,lon:p.lon};if(!await load([it],'看是哪個縣市…')){c.from=null;steps(c);return false}p.cities=got(it)[0].cities}
+    if(c[key]!==p)return false;steps(c);if(key==='from')need(nearItems(c)).catch(()=>{}).then(()=>{if(c.sug)c.sug()});return true; // 先查好附近的站牌，打目的地時才有站名可以選
+  };
+  const box=(key,title,hint)=>{
+    const p=c[key],d=el('div','step'),h=el('h3','',title);d.append(h);o.append(d);
+    if(p){h.textContent='';h.append(el('b','',p.name));const b=el('button','','更換');b.setAttribute('aria-label','更換'+title);b.onclick=()=>{c[key]=null;c.wide=0;wipe(c.out);steps(c)};h.append(b);if(p.addr&&p.addr!==p.name)d.append(el('p','hint',p.addr));return null}
+    const i=el('input','field'),rows=el('div','rows');i.placeholder=hint;i.setAttribute('aria-label',title);i.autocomplete='off';i.enterKeyHint='search';i.value=c.q[key]||'';
+    if(key==='from'&&navigator.geolocation){const b=el('button','spot','用目前位置');b.onclick=()=>{
+      b.disabled=true;b.textContent='定位中…';const back=t=>{b.disabled=false;b.textContent='用目前位置';if(t)note(t)};
+      navigator.geolocation.getCurrentPosition(async g=>{
+        const it={k:'where',lat:Math.round(g.coords.latitude*1e4)/1e4,lon:Math.round(g.coords.longitude*1e4)/1e4},m=Math.round(g.coords.accuracy);
+        if(!await load([it]))return back();const x=got(it)[0];back();set('from',{name:'目前位置',addr:x.name+(m>200?'（定位可能差 '+(m<1000?m+' 公尺':Math.round(m/1000)+' 公里')+'，不對請改打地址）':''),lat:it.lat,lon:it.lon,cities:x.cities});
+      },e=>back(e.code===1?'沒有定位權限，請直接打地址或站名':'現在定位不到，請直接打地址或站名'),{enableHighAccuracy:true,timeout:12000,maximumAge:30000})};d.append(b)}
+    d.append(i,rows);
+    const row=(t,sub,fn)=>{const b=el('button');b.append(el('b','',t));if(sub)b.append(el('small','',sub));b.onclick=fn;return b};
+    /** 用地圖找。確定只有一個才直接選，其他都列出來給人選 */
+    const search=async more=>{
+      const q=i.value.trim();if(!q)return false;const it=Object.assign({k:'where',q},key==='to'&&c.from?{lat:c.from.lat,lon:c.from.lon}:{},more?{more:1}:{});
+      rows.replaceChildren(el('p','hint busy','找地點中…'));
+      try{await need([it])}catch(e){if(i.value.trim()===q)rows.replaceChildren(el('p','hint',e.message));return false}
+      if(i.value.trim()!==q||!i.isConnected)return false;const l=got(it);
+      if(!more&&l.length===1&&l[0].sure)return set(key,l[0]);
+      rows.replaceChildren(el('p','hint',!l.length?'找不到「'+q+'」，換個寫法，或打附近的站名':l.some(x=>x.sure)||more?'是哪一個？':'不確定是不是這裡，對的話請點它'),...l.map(x=>row(x.name,x.addr,()=>set(key,x))));
+      if(!more)rows.append(row('都不是，用 Google 地圖找','會用掉 1 次每月的搜尋額度',()=>search(true)));
+      return false;
+    };
+    const list=()=>{const q=T(i.value.trim());c.q[key]=i.value;rows.replaceChildren();if(!q)return;rows.append(...known(c,key,q).slice(0,5).map(x=>row(x.name,x.sub,()=>set(key,x.p))),row('找「'+q+'」這個地點','地址、店名、景點',()=>search()))};
+    const enter=()=>{const q=T(i.value.trim()),x=q&&known(c,key,q).filter(x=>x.exact);return x&&x.length===1?set(key,x[0].p):search()};
+    i.oninput=list;i.onkeydown=e=>{if(e.key==='Enter'&&!e.isComposing){i.blur();enter()}};if(key==='to')c.sug=()=>{if(i.isConnected&&i.value.trim()&&!rows.querySelector('.hint'))list()};
+    return{i,enter};
+  };
+  const a=box('from','我的地點','地址、店名或站名'),z=box('to','搭到哪裡（可以不填）','地址、店名或站名');
+  if(a)a.i.addEventListener('input',()=>{go.disabled=!a.i.value.trim()});
+  go.onclick=async()=>{
+    const later=z&&z.i.value.trim();
+    if(a)return await a.enter()&&c.go.onclick();
+    if(later)return await z.enter()&&c.go.onclick();
+    findNear(c);
+  };
+  o.append(mapButton());
+}
+function findNear(c){
+  c.full=0;ask(c.out,nearItems(c),()=>{
+    if(!c.wide&&!nearItems(c).some(it=>got(it).routes.length)){c.wide=1;return findNear(c)}
+    placeTable(c);freshEta(c);c.out.scrollIntoView({behavior:calm()?'auto':'smooth',block:'start'})});
+}
+/** 附近每一條公車。有填目的地就只留會到的，而且要是往那個方向 */
+function buses(c){
+  const out={},me=spot(c.from),z=c.to&&spot(c.to);
+  nearItems(c).forEach(it=>{const d=got(it);if(!d)return;d.routes.forEach(r=>{
+    const[no,sub,dir,uid,seq,near]=r,key=uid+'|'+dir;let best=null;
+    near.forEach(([i,id])=>{const x=d.stops[seq[i]],m=meters(me,[x[1],x[2]]);if(i>=seq.length-1)return;
+      if(!z){if(!best||m<best.m)best={i,id,m,j:-1,jm:0};return}
+      for(let j=i+1;j<seq.length;j++){const y=d.stops[seq[j]],jm=c.to.stop&&y[0]===c.to.name?0:meters(z,[y[1],y[2]]);if(jm<=500&&(!best||m+jm<best.m+best.jm||m+jm===best.m+best.jm&&j-i<best.j-best.i))best={i,id,m,j,jm}}});
+    const old=out[key];if(!best){if(old)old.part=1;else out[key]={part:1,none:1};return}
+    const x=Object.assign(best,{k:it.city==='客運'?'C':'B',city:it.city,no,sub,dir,uid,names:seq.map(k=>d.stops[k][0]),part:old&&(old.part||z&&old.none)?1:0});
+    if(!old||old.none||x.m+x.jm<old.m+old.jm)out[key]=x;else if(x.part)old.part=1;
+  })});
+  return Object.values(out).filter(x=>!x.none);
+}
+/** 附近的捷運、火車、高鐵；有目的地就看能不能到 */
+function trainsNear(c){
+  const me=spot(c.from),at=(p,m)=>rails().map(x=>Object.assign({m:meters(p,x.at)},x)).filter(x=>x.m<=(x.k==='M'?800:m)).sort((a,b)=>a.m-b.m),A=at(me,1200);
+  if(!c.to)return A.map(a=>({a}));
+  const only=c.to.rail,Z=at(spot(c.to),1000).filter(x=>!only||x.k!==only.k||x.n===only.n),out=[];
+  ['H','R'].forEach(k=>{const a=A.find(x=>x.k===k),z=Z.find(x=>x.k===k);if(a&&z&&a.n!==z.n)out.push({a,z})});
+  [...new Set(A.filter(x=>x.k==='M').map(x=>x.city))].forEach(city=>{
+    let best=null;const L=METRO[city],end=(l,p,q)=>{const s=L[l];return s.indexOf(p)<s.indexOf(q)?s[s.length-1]:s[0]},n=(l,p,q)=>Math.abs(L[l].indexOf(p)-L[l].indexOf(q));
+    const keep=x=>{x.cost=x.n+(x.t?4:0)+(x.a.m+x.z.m)/130;if(!best||x.cost<best.cost)best=x};
+    A.filter(x=>x.city===city&&x.k==='M').forEach(a=>Z.filter(x=>x.city===city&&x.k==='M'&&x.n!==a.n).forEach(z=>{
+      linesOf(city,a.n).forEach(l=>{if(L[l].includes(z.n))return keep({a,z,l,to:end(l,a.n,z.n),n:n(l,a.n,z.n)});
+        linesOf(city,z.n).forEach(l2=>L[l].filter(t=>t!==a.n&&t!==z.n&&L[l2].includes(t)).forEach(t=>keep({a,z,l,to:end(l,a.n,t),t,l2,to2:end(l2,t,z.n),n:n(l,a.n,t)+n(l2,t,z.n)})))})}));
+    if(best)out.push(best)});
+  return out;
+}
+/** 即時到站另外查：查不到也不影響前面的結果 */
+async function freshEta(c){
+  const id=c.out.ticket,l=buses(c).sort((a,b)=>a.m-b.m),by_={};l.forEach(x=>{const g=by_[x.city]=by_[x.city]||[];if(!g.includes(x.id))g.push(x.id)});
+  c.eta={wait:1,at:'',d:{}};const items=Object.keys(by_).map(city=>({k:'eta',city,ids:by_[city].slice(0,200)}));if(!items.length){c.eta.wait=0;return}
+  if(c.redraw)c.redraw();const e={at:'',d:{},bad:''};
+  try{const r=await api('ride',{items});r.items.forEach((x,i)=>{if(!x.data){e.bad=x.slow?'查得太快了，請等 1 分鐘再按更新':'即時到站暫時查不到';return}e.at=x.data.at;e.d[items[i].city]=1;x.data.list.forEach(t=>{const k=items[i].city+t[0]+'|'+t[1];(e.d[k]=e.d[k]||[]).push(t)})})}catch(x){e.bad=x.message}
+  if(c.out.ticket!==id)return;c.eta=e;if(c.redraw)c.redraw();
+}
+/** [文字, 排序用的分鐘, 有沒有車] */
+function etaText(c,x){
+  const e=c.eta;if(!e||e.wait)return['查詢中…',998,0];if(!e.d[x.city])return['查不到即時',997,0];
+  let l=e.d[x.city+x.id+'|'+x.uid]||[];const same=l.filter(t=>t[2]===x.dir);if(same.length)l=same;
+  const run=l.filter(t=>t[3]!==null&&t[3]>=0&&!(t[4]>1)).sort((a,b)=>a[3]-b[3])[0];if(run){const m=Math.floor(run[3]/60);return[m<1?'快到了':'還有 '+m+' 分鐘',m,1]}
+  const next=l.find(t=>t[5]&&(t[4]===1||t[4]===0));if(next){const d=mins(next[5])-mins(tw().slice(11,16));return['約 '+next[5]+' 到',d>=0?d:900,1]}
+  const s=l.map(t=>t[4]);return s.includes(1)?['還沒發車',990,0]:s.includes(0)?['沒有即時',991,0]:s.includes(2)?['交管不停這站',992,0]:s.includes(3)?['末班車已過',995,0]:s.includes(4)?['今天沒開',996,0]:['沒有即時',991,0];
+}
+async function openTable(c,tt,dir,go){
+  if(cols.length>=COL_MAX)return note('最多開 '+COL_MAX+' 欄，請先關掉一欄');
+  if(tt.k==='B'&&!await load([routesItem(tt)],'讀取路線中…'))return;
+  const n=newCol(c);n.way='route';Object.assign(n.tt,tt);setWhen(n.date,tw().slice(0,10));setWhen(n.time,tw().slice(11,16));if(dir)n.dir=dir;if(tt.k==='M')n.line=linesOf(tt.city,tt.from)[0];steps(n);layCols();see(n.el,true);if(go)n.go.onclick();
+}
+function placeTable(c){
+  const o=c.out;c.redraw=()=>{const y=c.el.scrollTop,open=[...o.querySelectorAll('[data-open]')].map(x=>x.dataset.open);draw_();open.forEach(k=>{const b=[...o.querySelectorAll('[data-key]')].find(x=>x.dataset.key===k);if(b)b.click()});c.el.scrollTop=y};
+  const act=(d,list)=>{const a=el('div','acts');list.forEach(x=>{const b=el('button','',x[0]);b.onclick=()=>x[1](b);a.append(b)});d.append(a);return a};
+  const busRow=x=>{
+    const d=el('div','trip lift'),b=el('div','big'),e=etaText(c,x);d.style.setProperty('--c','var(--k'+x.k+')');b.append(el('span','no',(x.k==='C'?'客運 ':'')+x.no),el('span','eta'+(e[2]?'':' off'),e[0]));
+    d.append(b,el('p','sub','往'+x.names[x.names.length-1]),el('p','','在「'+x.names[x.i]+'」上車，'+far_(x.m)));
+    if(x.j>0)d.append(el('p','','坐 '+(x.j-x.i)+' 站，到「'+x.names[x.j]+'」下車'+(x.jm>60?'，再走'+far_(x.jm):'')));
+    if(x.part&&x.j>0)d.append(el('p','warn','這條路線有不同走法，不是每班都會到'+(x.sub&&x.sub!==x.no?'，會到的是「'+x.sub+'」':'')+'，上車前先問司機'));
+    const w=el('div'),key=x.uid+'|'+x.dir;
+    const a=act(d,[['路線圖',b=>{if(w.childElementCount){w.replaceChildren();b.setAttribute('aria-expanded','false');delete w.dataset.open;return}b.setAttribute('aria-expanded','true');w.dataset.open=key;w.append(track(x.names.map((n,i)=>[n,i===x.i?'上車':i===x.j?'下車':'']),x.i,x.j>0?x.j:x.names.length-1))}],
+      ['看時刻表',()=>openTable(c,{k:x.k,city:x.k==='C'?AREAS.find(n=>n===(/^(台北|新北)/.test(c.from.cities[0])?'雙北':c.from.cities[0].replace(/[市縣]$/,'')))||'雙北':x.city,route:x.no},x.dir===1?1:0,true)]]);
+    a.firstChild.dataset.key=key;d.append(w);return d;
+  };
+  const railRow=x=>{
+    const a=x.a,z=x.z,d=el('div','trip lift'),b=el('div','big'),M=a.k==='M';d.style.setProperty('--c','var(--k'+a.k+')');
+    b.append(el('span','no',M?(x.l?x.l.replace(/往.*$/,''):a.name):KIND[a.k]+' '+(z?show(a.k,a.n)+' → '+show(a.k,z.n):show(a.k,a.n))));d.append(b);
+    if(M&&z)d.append(el('p','sub','往'+x.to));if(M&&!z)d.append(el('p','sub',a.city+' '+[...new Set(linesOf(a.city,a.n).map(l=>l.replace(/往.*$/,'')))].join('、')));
+    d.append(el('p','',(z?'在'+a.name+'上車，':'')+far_(a.m)));if(x.t)d.append(el('p','','在「'+x.t+'」換'+x.l2.replace(/往.*$/,'')+'，往'+x.to2));
+    if(z)d.append(el('p','',(M?'坐 '+x.n+' 站，到':'到')+z.name+(z.m>60?'，再走'+far_(z.m):'')));
+    act(d,[[z||M?'看時刻表':'選終點看時刻表',()=>openTable(c,M?{k:'M',city:a.city,from:a.n}:{k:a.k,from:a.n,to:z?z.n:''},0,!!(z||M))]]);return d;
+  };
+  const draw_=()=>{
+    o.replaceChildren();const l=buses(c),r=trainsNear(c),sort=(a,b)=>etaText(c,a)[1]-etaText(c,b)[1]||a.m-b.m;
+    const more=(n,t)=>{const b=el('button','more',t);b.onclick=()=>{c.full=n;draw_()};o.append(b)};
+    if(c.to){
+      const name=[...new Set(l.slice().sort(sort).map(x=>x.no).concat(r.map(x=>x.a.k==='M'?'捷運'+x.l.replace(/往.*$/,''):KIND[x.a.k])))],h=el('p','answer',name.length?'有，搭 '+name.slice(0,3).join('、')+(name.length>3?' 等 '+name.length+' 種':''):'這附近沒有直達車到「'+c.to.name+'」');
+      if(l.length&&!r.length&&l.every(x=>[995,996].includes(etaText(c,x)[1])))h.textContent='今天已經沒車了，平常可以搭 '+name.slice(0,3).join('、');
+      if(name.length)h.append(el('small','','到「'+c.to.name+'」'+(c.to.stop||!l.length?'':'附近 500 公尺內的公車站')+(r.some(x=>x.t)?'，捷運要換一次車':'')));o.append(h);
+      l.sort(sort).slice(0,c.full?99:5).forEach(x=>o.append(busRow(x)));if(!c.full&&l.length>5)more(1,'看其他 '+(l.length-5)+' 條公車');
+      r.forEach(x=>o.append(railRow(x)));
+      const g=el('a','more','用 Google 地圖看怎麼走');g.target='_blank';g.rel='noopener';g.href='https://www.google.com/maps/dir/?api=1&travelmode=transit&origin='+spot(c.from).join()+'&destination='+spot(c.to).join();o.append(g);
+    }else{
+      const at={};l.forEach(x=>{const n=x.names[x.i];(at[n]=at[n]||[]).push(x)});const names=Object.keys(at).sort((a,b)=>Math.min(...at[a].map(x=>x.m))-Math.min(...at[b].map(x=>x.m)));
+      const rail=r.filter(x=>x.a.k==='M').concat(r.filter(x=>x.a.k!=='M'));
+      if(!names.length&&!rail.length)o.append(el('p','answer','這附近 1 公里內查不到站牌'));
+      names.slice(0,c.full?99:3).forEach(n=>{const h=el('h2','at',n);h.append(el('small','',far_(Math.min(...at[n].map(x=>x.m)))+'，'+at[n].length+' 條路線'));o.append(h);at[n].sort(sort).forEach(x=>{const d=busRow(x);d.children[2].remove();o.append(d)})});
+      if(!c.full&&names.length>3)more(1,'看其他 '+(names.length-3)+' 個站牌');
+      if(rail.length){o.append(el('h2','at','附近的車站'));rail.forEach(x=>o.append(railRow(x)))}
+    }
+    if(l.length){const e=c.eta||{};if(e.bad)o.append(el('p','hint',e.bad));const b=el('button','more','更新到站時間'+(e.at?'（'+e.at+' 查的）':''));b.disabled=!!e.wait;b.onclick=()=>freshEta(c);o.append(b)}
+    o.append(el('p','hint','距離是直線距離，實際走路會遠一點'));
+  };
+  draw_();
+}
+/* ---------- 捷運路網圖：直接顯示官網的圖，官網換新圖這裡也會跟著換 ---------- */
+const MAPS=['https://web.metro.taipei/pages2026/images/routemap2026-TW.webp','https://web.metro.taipei/img/all/metrotaipeimap.jpg'];
+function mapButton(){const b=el('button','spot','看台北捷運路網圖');b.style.margin='10px 0 0';b.onclick=openMap;return b}
+let zoom=1;
+function zoomTo(z,x,y){const p=$('map').querySelector('.pan'),i=p.querySelector('img');if(!i)return;x=x===undefined?p.clientWidth/2:x;y=y===undefined?p.clientHeight/2:y;const n=Math.min(5,Math.max(1,z)),k=n/zoom,l=(p.scrollLeft+x)*k-x,t=(p.scrollTop+y)*k-y;zoom=n;i.style.width=n*100+'%';p.scrollLeft=l;p.scrollTop=t}
+function openMap(){
+  const p=$('map').querySelector('.pan');$('map').hidden=false;$('mapClose').focus({preventScroll:true});if(p.querySelector('img'))return;
+  p.replaceChildren();zoom=1;const i=el('img');let n=0;i.alt='台北捷運路網圖';i.referrerPolicy='no-referrer';i.draggable=false;
+  i.onerror=()=>{if(++n<MAPS.length)i.src=MAPS[n];else{const a=el('a','more','圖片打不開，按這裡到台北捷運官網看');a.href='https://www.metro.taipei/cp.aspx?n=73B51F32ED23C5E1';a.target='_blank';a.rel='noopener';p.replaceChildren(a)}};i.src=MAPS[0];p.append(i);
+}
+{
+  const p=$('map').querySelector('.pan');let two=null;$('mapClose').onclick=()=>{$('map').hidden=true};$('mapIn').onclick=()=>zoomTo(zoom*1.5);$('mapOut').onclick=()=>zoomTo(zoom/1.5);
+  document.addEventListener('keydown',e=>{if(e.key==='Escape')$('map').hidden=true});
+  const gap=t=>Math.hypot(t[0].clientX-t[1].clientX,t[0].clientY-t[1].clientY);
+  p.addEventListener('touchstart',e=>{two=e.touches.length===2?{d:gap(e.touches),z:zoom}:null},{passive:true});
+  p.addEventListener('touchmove',e=>{if(!two||e.touches.length!==2)return;e.preventDefault();const r=p.getBoundingClientRect();zoomTo(two.z*gap(e.touches)/two.d,(e.touches[0].clientX+e.touches[1].clientX)/2-r.left,(e.touches[0].clientY+e.touches[1].clientY)/2-r.top)},{passive:false});
+  p.addEventListener('wheel',e=>{if(!e.ctrlKey)return;e.preventDefault();const r=p.getBoundingClientRect();zoomTo(zoom*(e.deltaY<0?1.15:.87),e.clientX-r.left,e.clientY-r.top)},{passive:false});
+  p.addEventListener('mousedown',e=>{const x=e.clientX+p.scrollLeft,y=e.clientY+p.scrollTop,go=k=>{p.scrollLeft=x-k.clientX;p.scrollTop=y-k.clientY},end=()=>{removeEventListener('mousemove',go);removeEventListener('mouseup',end)};addEventListener('mousemove',go);addEventListener('mouseup',end)});
+}
 /* ---------- 選單 ---------- */
 let P=null;
 function pick(title,items,opt,done){P={items,opt,done,g:opt.at};$('ask').textContent=title;$('find').value='';$('find').hidden=!opt.find;$('find').placeholder=opt.find||'';
@@ -1130,10 +1323,10 @@ function title(s){
   if(s.k==='B')return s.route?s.city+'公車 '+s.route:'公車';if(s.k==='C')return s.route?'客運 '+s.route:'客運';if(s.k==='M')return s.from?s.city+' '+s.from:'捷運';
   return KIND[s.k]+(s.from&&s.to?' '+show(s.k,s.from)+' → '+show(s.k,s.to):'');
 }
-function name_(c){c.name.textContent=title(c.tt);c.el.setAttribute('aria-label',title(c.tt));c.shut.setAttribute('aria-label','關閉 '+title(c.tt))}
+function name_(c){const t=c.way==='place'?(c.from?c.from.name+(c.to?' → '+c.to.name:''):'用地點找車'):title(c.tt);c.name.textContent=t;c.el.setAttribute('aria-label',t);c.shut.setAttribute('aria-label','關閉 '+t)}
 function newCol(like){
-  const c={tt:fresh('B'),line:'',by:like?like.by:'dep',dir:0,all:false,el:el('section','col'),name:el('h2'),shut:el('button','','✕'),more:el('button','add1','＋ 再開一欄'),steps:el('div'),out:el('div'),go:el('button','go','查詢')};
-  const h=el('div','colhead'),w=el('div','when');h.append(c.shut,c.name,c.more);c.more.onclick=()=>{const n=newCol(c);layCols();see(n.el,true)};
+  const c={tt:fresh('B'),way:like?like.way:'place',from:null,to:null,q:{},line:'',by:like?like.by:'dep',dir:0,all:false,el:el('section','col'),name:el('h2'),shut:el('button','','✕'),more:el('button','add1','＋ 再開一欄'),steps:el('div'),out:el('div'),go:el('button','go','查詢')};
+  const h=el('div','colhead'),w=c.when=el('div','when');h.append(c.shut,c.name,c.more);c.more.onclick=()=>{const n=newCol(c);layCols();see(n.el,true)};
   [['date','日期'],['time','從幾點開始看']].forEach(x=>{const b=c[x[0]]=el('button');b.dataset.w=x[0];b.append(el('small','',x[1]),el('b'));b.clear=()=>{c.all=false;wipe(c.out)};b.onclick=()=>roll(b);w.append(b);setWhen(b,(like?like[x[0]]:$(x[0])).value)});
   c.go.style.margin='10px 0 0';c.out.setAttribute('aria-live','polite');c.shut.onclick=()=>shutCol(c);c.bar=el('div');w.append(c.bar);c.el.append(h,w,c.steps,c.go,c.out);cols.splice(like?cols.indexOf(like)+1:cols.length,0,c);steps(c);return c;
 }
