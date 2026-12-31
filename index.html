@@ -257,6 +257,7 @@ h2 small{font-weight:400;font-size:13px;color:var(--mut)}
 /* 轉乘標籤 */
 :root{--ok:#2F7D4F;--ok2:#2B6CA3;--re:#B4600F;--bad:#B23B3B}
 .gap{display:flex;flex-wrap:wrap;gap:4px 10px;align-items:center}.gap b.tag{color:#fff;font-size:15px;padding:5px 11px;border-radius:9px}.tag.ok{background:var(--ok)}.tag.ok2{background:var(--ok2)}.tag.re{background:var(--re)}.tag.bad{background:var(--bad)}
+.over{margin:-4px 0 8px;color:var(--coral);font-weight:600;font-size:14px}
 .late{grid-column:2;color:var(--coral)}.via{margin:0 0 7px;font-size:13px;color:var(--mut)}
 .trip>.stops{margin:4px 0 0 15px;padding:5px 0;font-size:13px;color:var(--main);font-weight:600}
 button.hour{width:100%;text-align:left;border-radius:0}.hour[aria-expanded=true] small{color:var(--main)}
@@ -316,7 +317,7 @@ function note(text, stay) {
 }
 
 /* ---------- 版本 ---------- */
-const VERSION = 2026123102; // 每次更新都要加大：年月日加兩位流水號
+const VERSION = 2026123103; // 每次更新都要加大：年月日加兩位流水號
 const versionText = '版本 ' + String(VERSION).slice(4, 8) + '-' + Number(String(VERSION).slice(8));
 let touched = false;
 document.addEventListener('pointerdown', () => { touched = true; }, true);
@@ -977,7 +978,7 @@ function plans(){
   let list=A[a].map((t,n)=>{const legs=[t];for(let i=a-1;i>=0;i--){const x=back(S[i],legs[0].dep);if(!x)return null;legs.unshift(x)}const base=by==='arr'?rest(legs.slice(),a+1,n,true):null,x=rest(legs,a+1,n);if(x&&base){const e=base.legs;x.by={dep:e[0].dep,arr:e[e.length-1].arr+(e[e.length-1].late||0)}}return x}).filter(x=>x);
   // 第一段是捷運時班次很密，接到同一班車的只留最晚的兩班
   if(segs[0].k==='M'&&segs.length>1&&a===0){const c={};list=list.slice().reverse().filter(x=>{const k=x.legs[1].dep+'/'+x.legs[1].no;c[k]=(c[k]||0)+1;return c[k]<=2||Object.keys(shift).some(q=>q.startsWith(x.n+'-'))}).reverse()}
-  if(by==='arr')return{list:list.filter(x=>x.by&&x.by.arr<=start).sort((p,q)=>near(p.by,q.by)),at:0};
+  if(by==='arr'){const l=list.filter(x=>x.by).sort((p,q)=>near(p.by,q.by)),i=l.findIndex(x=>x.by.arr<=start);return{list:l,at:i<0?l.length:i}} // 前面是會超過的，按「更晚」才看得到
   const at=list.findIndex(x=>x.legs[0].dep+(x.legs[0].late||0)>=start);return{list,at:at<0?list.length:at};
 }
 /* 時間的意思：dep 幾點以後出發；arr 幾點以前抵達 */
@@ -993,12 +994,13 @@ function result(){
   const o=$('out');o.replaceChildren();
   const no=segs.findIndex(missing);if(no>=0){o.append(el('p','hint',(segs.length>1?'第 '+(no+1)+' 段':'')+'還沒選'+missing(segs[no])));return}
   if(segs.some(s=>s.from===s.to)){o.append(el('p','hint','起點和終點是同一站，請再選一次'));return}
-  const {list,at}=plans(),goal=mins($('time').value),from=Math.max(0,at+page*4),part=list.slice(from,from+4),h=el('h2','','可以搭的班次');h.append(el('small','',segs.length>1?'間隔夠不夠，請對照距離':''));o.append(h);
+  const {list,at}=plans(),goal=mins($('time').value),from=Math.max(0,at+page*4),part=list.slice(from,Math.max(0,at+page*4+4)),h=el('h2','','可以搭的班次');h.append(el('small','',segs.length>1?'間隔夠不夠，請對照距離':''));o.append(h);
+  if(by==='arr'&&page<0)part.reverse(); // 比較晚的那幾頁，也是最接近的排前面
   const none=segs.findIndex(s=>empty(s,$('date').value));
   if(!part.length)o.append(el('p','hint',none>=0?(segs.length>1?'第 '+(none+1)+' 段':'')+WHY[segs[none].k]:by==='arr'?$('time').value+' 以前到不了，請選晚一點的時間':'這個時間之後接不到車了'));
   part.forEach(x=>{
-    const a=x.legs[0],z=x.legs[x.legs.length-1],c=el('div','trip'),s=el('div','sum'),late=by==='arr'&&z.arr>goal,about=x.legs.some(t=>t.m||t.aa);
-    s.append(el('b','',hm(a.dep)+' → '+(z.m||z.aa?'約 ':'')+hm(z.arr)),el('span','','全程'+(about?'約 ':' ')+long(z.arr-a.dep)));c.append(s);if(late)c.append(el('p','hint','換成這班會超過 '+hm(goal)));
+    const a=x.legs[0],z=x.legs[x.legs.length-1],c=el('div','trip'),s=el('div','sum'),late=by==='arr'?z.arr+(z.late||0)-goal:0,about=x.legs.some(t=>t.m||t.aa);
+    s.append(el('b','',hm(a.dep)+' → '+(z.m||z.aa?'約 ':'')+hm(z.arr)),el('span','','全程'+(about?'約 ':' ')+long(z.arr-a.dep)));c.append(s);if(late>0)c.append(el('p','over','比 '+hm(goal)+' 晚 '+long(late).trim()+'到'));
     x.legs.forEach((t,i)=>{
       const g=segs[i];
       if(i){const p=x.legs[i-1],far=gapText(segs[i-1],g),d=el('div','gap'),gap=t.dep-p.arr-(p.late||0);if(t.m||p.last)d.append(far||'換車');else{const v=verdict(gap,walkMin(segs[i-1],g),t.re);d.append(el('b','tag '+v[0],v[1]+'・等 '+(p.aa||p.m||t.about?'約 ':'')+gap+' 分鐘'));if(far)d.append(el('span','',far))}c.append(d)}
