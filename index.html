@@ -254,6 +254,9 @@ h2 small{font-weight:400;font-size:13px;color:var(--mut)}
 .top .theme{padding:9px;border-radius:50%;width:38px;height:38px;flex:none}.theme svg{display:none;width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
 [data-choice=dark] .t-dark,[data-choice=light] .t-light,[data-choice=auto] .t-auto{display:block}
 .version{color:var(--mut);font-size:11px;text-align:center;margin:14px 0 0}body.wide .version{display:none}
+/* 可以點的時間 */
+.soon button{background:var(--soft);border-radius:10px;padding:10px 0;text-align:center;font-size:18px;font-weight:700;font-variant-numeric:tabular-nums}.soon.two{grid-template-columns:repeat(2,1fr)}.soon.two button{font-size:15px;padding:10px 4px}
+.hour>b{align-self:flex-start}.hour>div{flex:1;min-width:0}.tms{display:flex;flex-wrap:wrap;gap:4px}.tms button{padding:3px 8px;border-radius:8px;background:var(--soft)}.soon button[aria-expanded=true],.tms button[aria-expanded=true]{background:var(--main);color:var(--onmain)}
 /* 轉乘標籤 */
 :root{--ok:#2F7D4F;--ok2:#2B6CA3;--re:#B4600F;--bad:#B23B3B}
 .gap{display:flex;flex-wrap:wrap;gap:4px 10px;align-items:center}.gap b.tag{color:#fff;font-size:15px;padding:5px 11px;border-radius:9px}.tag.ok{background:var(--ok)}.tag.ok2{background:var(--ok2)}.tag.re{background:var(--re)}.tag.bad{background:var(--bad)}
@@ -317,7 +320,7 @@ function note(text, stay) {
 }
 
 /* ---------- 版本 ---------- */
-const VERSION = 2026123103; // 每次更新都要加大：年月日加兩位流水號
+const VERSION = 2026123104; // 每次更新都要加大：年月日加兩位流水號
 const versionText = '版本 ' + String(VERSION).slice(4, 8) + '-' + Number(String(VERSION).slice(8));
 let touched = false;
 document.addEventListener('pointerdown', () => { touched = true; }, true);
@@ -833,7 +836,7 @@ function metroItems(s,date){
 function needs(s,date){
   if(s.k==='H'||s.k==='R')return s.from&&s.to?[{k:s.k,from:s.from,to:s.to,date}].concat(s.k==='R'&&date===tw().slice(0,10)?[LATE]:[]):[];
   if(s.k==='B'||s.k==='C')return[busItem(s,date)];
-  const l=metroItems(s,date);return s.to&&LINE[s.city+line(s)].sys.slice(0,2)!=='NT'?l.concat({k:'mrun',sys:LINE[s.city+line(s)].sys}):l;
+  const l=metroItems(s,date);return s.to&&LINE[s.city+line(s)].sys.slice(0,3)!=='NTD'&&LINE[s.city+line(s)].sys!=='NTALRT'?l.concat({k:'mrun',sys:LINE[s.city+line(s)].sys}):s.to?l:l.concat([...new Set(l.map(x=>x.sys))].filter(x=>x.slice(0,2)!=='NT'||x==='NTMC').map(sys=>({k:'mrun',sys})));
 }
 function metroMin(s){
   const l=METRO[s.city][line(s)],i=l.indexOf(s.from),j=l.indexOf(s.to),d=got({k:'mrun',sys:LINE[s.city+line(s)].sys})||[];let t=0;
@@ -1018,6 +1021,20 @@ function result(){
 const liveText=()=>{const x=(store[key_(LATE)]||{}).data;return x&&x.at?'。台鐵誤點是 '+x.at+' 查的':'。現在查不到台鐵誤點，照時刻表'};
 /** rows：[站名, 時間]；a 到 z 是搭乘的範圍 */
 function track(rows,a,z){const o=el('ol','track');rows.forEach((x,i)=>{const l=el('li',a<0||(i>=a&&i<=z)?'on':'');l.append(el('span','',x[0]),el('small','',x[1]));if(i===a||i===z)l.classList.add('end');o.append(l)});return o}
+/** 捷運一班車的完整路線：從哪一站上車、開往 end。dep 是上車站的時間，沒有就寫幾分鐘；to 是下車站 */
+function metroTrack(city,from,end,dep,to){
+  const ls=linesOf(city,from).filter(l=>METRO[city][l].some(n=>eq(n,end))&&(!to||METRO[city][l].includes(to)));
+  if(!ls.length)return track([[from,dep===null?'上車':hm(dep)],[end,'']],0,1);
+  let L=METRO[city][ls[0]];if(L.indexOf(from)>L.findIndex(n=>eq(n,end)))L=L.slice().reverse();
+  const i=L.indexOf(from),e=L.findIndex(n=>eq(n,end)),start=ls.length>1?i:0; // 有分支的路線，不知道車從哪一邊來，就不列前面的站
+  return track(L.slice(start,e+1).map((n,k)=>{k+=start;const m=k>i?metroMin({city,from,to:n}):0;return[n,k<i?'':k===i?(dep===null?'上車':hm(dep)):'約 '+(dep===null?m+' 分':hm(dep+m))]}),i-start,(to?L.indexOf(to):e)-start);
+}
+/** 一排可以點的時間，點了在下面顯示那班車的路線圖，再點一次收起來 */
+function chips(cls,items,label,map){
+  const box=el('div'),g=el('div',cls),w=el('div');let on=null;
+  items.forEach(x=>{const b=el('button','',label(x));b.setAttribute('aria-expanded','false');b.onclick=()=>{w.replaceChildren();if(on)on.setAttribute('aria-expanded','false');if(on===b){on=null;return}on=b;b.setAttribute('aria-expanded','true');w.append(...map(x))};g.append(b)});
+  box.append(g,w);return box;
+}
 function stopsButton(b,w,s,t,date){
   b.setAttribute('aria-expanded','false');
   b.onclick=()=>{
@@ -1033,8 +1050,7 @@ function stopsButton(b,w,s,t,date){
     }
     wipe(w);
     if(s.k==='M'){
-      const l=METRO[s.city][line(s)],i=l.indexOf(s.from),j=l.indexOf(s.to),p=i<j?l.slice(i,j+1):l.slice(j,i+1).reverse();
-      w.append(track(p.map((n,k)=>[n,k?'約 '+(t.m?metroMin(Object.assign({},s,{to:n}))+' 分':hm(t.dep+metroMin(Object.assign({},s,{to:n})))):t.m?'上車':hm(t.dep)]),0,p.length-1));
+      const l=METRO[s.city][line(s)],end=t.m?(l.indexOf(s.from)<l.indexOf(s.to)?l[l.length-1]:l[0]):t.no.slice(1);w.append(metroTrack(s.city,s.from,end,t.m?null:t.dep,s.to));
     }else if(t.path){
       const p=t.path,m=busMins(p.d,s.k==='C'),base=t.dep-Math.round(m[p.i]);
       w.append(track(p.d.stops.map((x,k)=>[x[0],t.m?'約 '+Math.round(m[k]-m[p.i])+' 分':(k?'約 ':'')+hm(Math.round(base+m[k]))]),p.i,p.j),el('p','hint','中途的時間是估算的'));
@@ -1045,26 +1061,28 @@ function stopsButton(b,w,s,t,date){
 function table(c){
   const o=c.out,s=c.tt,now=mins(c.time.value);o.replaceChildren();
   const m=missing(s.k==='B'||s.k==='C'?Object.assign({},s,{from:'x',to:'y'}):s.k==='M'?Object.assign({},s,{to:'y'}):s);if(m){o.append(el('p','hint','還沒選'+m));return}
-  const date=c.date.value,soon=(w,l)=>{const r=el('div','soon');l.forEach(t=>r.append(el('b','',hm(t))));w.append(r)};
-  const whole=l=>{const g={},w=el('div','trip');l.forEach(t=>{const k=Math.floor(t/60);(g[k]=g[k]||[]).push(hm(t).slice(3))});Object.keys(g).sort((a,b)=>a-b).forEach(k=>{const r=el('div','hour');r.append(el('b','',hm(k*60).slice(0,2)),el('span','',g[k].join(' ')));w.append(r)});return w};
+  const date=c.date.value,soon=(w,l,map)=>w.append(chips('soon',l,x=>hm(x[0]),map)),tip='點一個時間，看那班車的路線圖';
+  const whole=(l,map)=>{const g={},w=el('div','trip');l.forEach(x=>{const k=Math.floor(x[0]/60);(g[k]=g[k]||[]).push(x)});Object.keys(g).sort((a,b)=>a-b).forEach(k=>{const r=el('div','hour');r.append(el('b','',hm(k*60).slice(0,2)),chips('tms',g[k],x=>hm(x[0]).slice(3),map));w.append(r)});return w};
   const bands=f=>{const w=el('div','trip');w.append(el('p','ttl','沒有固定時刻，只公布班距'));f.forEach(x=>{const n=Number(x[2])||Number(x[3]),m=Number(x[3])||n,r=el('div','hour');if(!m)return;r.append(el('b','wide',x[0]+'–'+x[1]),el('span','','約 '+every([n,m])));w.append(r)});return w};
   const more=n=>{const b=el('button','more',c.all?'收起全天班次':'看全天 '+n+' 班');b.onclick=()=>{c.all=!c.all;table(c)};return b};
   if(s.k==='M'){
     o.append(el('h2','',s.city+' '+s.from));const its=metroItems(s,date);let any=0;
     its.forEach(it=>{const d=got(it);if(!d)return;
-      d.groups.forEach(g=>{any+=g.times.length;const w=el('div','trip'),l=g.times.map(t=>t[0]),next=g.times.filter(t=>t[0]>=now).slice(0,6);w.append(el('p','ttl','往'+g.to));if(next.length)soon(w,next.map(t=>t[0]));else w.append(el('p','hint','沒有車了'));
-        const cut=g.times.filter(t=>t[1]),ends=[...new Set((c.all?cut:next.filter(t=>t[1])).map(t=>t[1]))];if(ends.length)w.append(el('p','hint','其中 '+(c.all?cut:next.filter(t=>t[1])).slice(0,8).map(t=>hm(t[0])).join('、')+(c.all&&cut.length>8?' 等 '+cut.length+' 班':'')+' 只到'+ends.join('、')));o.append(w);if(c.all)o.append(whole(l))});
-      if(d.freq.length)o.append(bands(d.freq))});
-    if(any)o.append(more(any));else if(!its.some(it=>(got(it)||{freq:[]}).freq.length))o.append(el('p','hint',WHY.M));return;
+      d.groups.forEach(g=>{any+=g.times.length;const w=el('div','trip'),map=t=>[metroTrack(s.city,s.from,t[1]||g.to,t[0]),el('p','hint','後面各站的時間是估算的'+(s.city==='桃園捷運'?'，直達車不會每站都停':''))],next=g.times.filter(t=>t[0]>=now).slice(0,6);w.append(el('p','ttl','往'+g.to));if(next.length)soon(w,next,map);else w.append(el('p','hint','沒有車了'));
+        const cut=g.times.filter(t=>t[1]),ends=[...new Set((c.all?cut:next.filter(t=>t[1])).map(t=>t[1]))];if(ends.length)w.append(el('p','hint','其中 '+(c.all?cut:next.filter(t=>t[1])).slice(0,8).map(t=>hm(t[0])).join('、')+(c.all&&cut.length>8?' 等 '+cut.length+' 班':'')+' 只到'+ends.join('、')));o.append(w);if(c.all)o.append(whole(g.times,map))});
+      if(d.freq.length){o.append(bands(d.freq));const w=el('div','trip');
+        linesOf(s.city,s.from).filter(l=>LINE[s.city+l].sys===it.sys&&(!it.line||LINE[s.city+l].id===it.line)).forEach(l=>{const L=METRO[s.city][l],ends=[L[L.length-1],L[0]].filter(n=>n!==s.from);w.append(el('p','ttl',l+'路線圖'),chips('soon two',ends,n=>'往'+n,n=>[metroTrack(s.city,s.from,n,null),el('p','hint','時間是從'+s.from+'算起，不含等車')]))});o.append(w)}});
+    if(any){o.append(more(any),el('p','hint',tip))}else if(!its.some(it=>(got(it)||{freq:[]}).freq.length))o.append(el('p','hint',WHY.M));return;
   }
   if(s.k==='B'||s.k==='C'){
     const ds=got(busItem(s,date))||[];o.append(el('h2','',routeName(s)));if(!ds.length){o.append(el('p','hint','交通部沒有公布這條路線的時刻'));return}
     const d=ds[c.dir]||ds[0];if(ds.length>1){const w=el('div','dirs');ds.forEach((x,k)=>{const b=el('button','','往'+(x.to||(k?'回程':'去程')));b.setAttribute('aria-pressed',x===d);b.onclick=()=>{c.dir=k;table(c)};w.append(b)});o.append(w)}
-    if(d.times.length){const v=el('div','trip'),next=d.times.filter(t=>t>=now);v.append(el('p','ttl',(d.from||'起站')+'發車，'+hm(now)+' 以後'));if(next.length)soon(v,next.slice(0,6));else v.append(el('p','hint','沒有車了'));o.append(v)}
+    const m=busMins(d,s.k==='C'),map=x=>d.stops.length?[track(d.stops.map((y,i)=>[y[0],(i?'約 ':'')+hm(Math.round(x[0]+m[i]))]),-1,-1),el('p','hint','中途的時間是估算的')]:[el('p','hint','交通部沒有公布這條路線的站牌')];
+    if(d.times.length){const v=el('div','trip'),next=d.times.filter(t=>t>=now);v.append(el('p','ttl',(d.from||'起站')+'發車，'+hm(now)+' 以後'));if(next.length)soon(v,next.slice(0,6).map(t=>[t]),map);else v.append(el('p','hint','沒有車了'));o.append(v)}
     if(d.freq.length)o.append(bands(d.freq));
     if(!d.times.length&&!d.freq.length)o.append(el('p','hint','這個方向這天沒有開，或沒有公布時刻'));
-    if(d.times.length){o.append(more(d.times.length));if(c.all)o.append(whole(d.times))}
-    if(d.stops.length){const b=el('button','more','看路線圖，經過 '+d.stops.length+' 站'),w=el('div');b.onclick=()=>{if(w.childElementCount)return w.replaceChildren();const m=busMins(d,s.k==='C');w.append(track(d.stops.map((x,i)=>[x[0],i?'約 '+Math.round(m[i])+' 分':'起站']),-1,-1),el('p','hint','時間是從起站算起，估算的'))};o.append(b,w)}return;
+    if(d.times.length){o.append(more(d.times.length));o.append(el('p','hint',tip));if(c.all)o.append(whole(d.times.map(t=>[t]),map))}
+    if(d.stops.length){const b=el('button','more','看路線圖，經過 '+d.stops.length+' 站'),w=el('div');b.onclick=()=>{if(w.childElementCount)return w.replaceChildren();w.append(track(d.stops.map((x,i)=>[x[0],i?'約 '+Math.round(m[i])+' 分':'起站']),-1,-1),el('p','hint','時間是從起站算起，估算的'))};o.append(b,w)}return;
   }
   if(s.from===s.to){o.append(el('p','hint','起點和終點是同一站，請再選一次'));return}
   const times=source(s,date).list,arr=c.by==='arr',line1=(v,t)=>{const r=el('button','hour');r.append(el('span','',hm(t.dep)+' → '+hm(t.arr)),el('small','',(s.k==='H'?'高鐵 ':'')+t.no+(t.via?'，要換車':'')+(t.late?'，誤點 '+t.late+' 分':'')+' ›'));v.append(r);if(t.via)v.append(el('p','via',t.via));const w=el('div');v.append(w);stopsButton(r,w,s,t,date)};
