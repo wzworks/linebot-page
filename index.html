@@ -320,7 +320,7 @@ function note(text, stay) {
 }
 
 /* ---------- 版本 ---------- */
-const VERSION = 2026123104; // 每次更新都要加大：年月日加兩位流水號
+const VERSION = 2026123105; // 每次更新都要加大：年月日加兩位流水號
 const versionText = '版本 ' + String(VERSION).slice(4, 8) + '-' + Number(String(VERSION).slice(8));
 let touched = false;
 document.addEventListener('pointerdown', () => { touched = true; }, true);
@@ -365,8 +365,25 @@ document.querySelectorAll('.version').forEach(e => { e.textContent = versionText
 
 /* ---------- 和 Apps Script 溝通 ---------- */
 let ready;
+/* 在電腦瀏覽器打開時，登入憑證約 1 小時就過期，但 LINE 元件仍說已登入；要登出再登入才會換新的 */
+function loginOld() {
+  if (liff.isInClient()) return false;
+  const t = liff.getDecodedIDToken();
+  if (!t || t.exp * 1000 > Date.now() + 60000) return false;
+  try { // 電腦時間不準時，不要一直重新登入
+    if (Date.now() - Number(sessionStorage.getItem('relogin') || 0) < 120000) return false;
+    sessionStorage.setItem('relogin', Date.now());
+  } catch (err) { return false; }
+  return true;
+}
+function loginAgain() {
+  if (liff.isLoggedIn()) liff.logout();
+  liff.login({ redirectUri: location.href });
+  return new Promise(() => {});
+}
 async function api(action, data) {
   await ready;
+  if (action !== 'add' && action !== 'timer' && loginOld()) await loginAgain(); // 送出時不跳走，打好的字才不會不見
   const token = liff.getIDToken();
   if (!token) throw new Error('讀不到 LINE 登入資料，請關掉再重新打開。');
   let res;
@@ -1229,7 +1246,7 @@ if (typeof CONFIG === 'undefined' || typeof liff === 'undefined') {
 } else {
   const page = wantedPage(); // 要在 liff.init 之前讀
   ready = liff.init({ liffId: CONFIG.liffId }).then(() => {
-    if (!liff.isLoggedIn()) { liff.login({ redirectUri: location.href }); return new Promise(() => {}); }
+    if (!liff.isLoggedIn() || loginOld()) return loginAgain();
   });
   ready.catch(() => note('LINE 登入失敗，請關掉再重新打開。', true));
   if (page === 'ride') startRide(); else if (page === 'timer') startTimer(); else startCalendar();
