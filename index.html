@@ -316,7 +316,7 @@ function note(text, stay) {
 }
 
 /* ---------- 版本 ---------- */
-const VERSION = 2026123101; // 每次更新都要加大：年月日加兩位流水號
+const VERSION = 2026123102; // 每次更新都要加大：年月日加兩位流水號
 const versionText = '版本 ' + String(VERSION).slice(4, 8) + '-' + Number(String(VERSION).slice(8));
 let touched = false;
 document.addEventListener('pointerdown', () => { touched = true; }, true);
@@ -853,7 +853,7 @@ function busPath(s,data){
 }
 function source(s,date){
   if(s.k==='H')return{list:(got(needs(s,date)[0])||[]).map(x=>({no:x[0],dep:x[1],arr:x[2],tns:[x[0]]}))};
-  if(s.k==='R'){const l=needs(s,date),live=l[1]&&(got(LATE)||(store[key_(LATE)]||{}).data)||{d:{}};return{list:(got(l[0])||[]).map(x=>({no:x[0],dep:x[1],arr:x[2],tns:x[3],via:x[4],late:x[4]?0:live.d[x[3][0]]||0}))}}
+  if(s.k==='R'){const l=needs(s,date),live=l[1]&&(got(LATE)||(store[key_(LATE)]||{}).data)||{d:{}};return{list:(got(l[0])||[]).map(x=>({no:x[0]+' '+x[3][0],dep:x[1],arr:x[2],tns:x[3],via:x[4]&&x[4]+' '+x[3][1],late:x[4]?0:live.d[x[3][0]]||0}))}}
   if(s.k==='B'||s.k==='C'){
     const p=busPath(s,got(busItem(s,date))||[]);if(!p)return{list:[]};
     const m=busMins(p.d,s.k==='C'),off=Math.round(m[p.i]),run=Math.max(1,Math.round(m[p.j]-m[p.i]));
