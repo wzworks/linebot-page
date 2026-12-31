@@ -260,7 +260,7 @@ h2 small{font-weight:400;font-size:13px;color:var(--mut)}
 /* 用地點找車：字放大，站在路上也看得清楚 */
 .answer{font-size:23px;font-weight:800;line-height:1.35;margin:16px 4px 10px}.answer small{display:block;font-size:14px;font-weight:400;color:var(--mut);margin-top:4px}
 .lift{border-left:6px solid var(--c)}.lift .big{display:flex;justify-content:space-between;align-items:baseline;gap:10px;flex-wrap:wrap}.lift .no{font-size:28px;font-weight:800;line-height:1.15;overflow-wrap:anywhere}.lift .eta{font-size:23px;font-weight:800;color:var(--main);white-space:nowrap;font-variant-numeric:tabular-nums}.lift .eta.off{font-size:16px;color:var(--mut);font-weight:600}
-.lift p{margin:4px 0 0;font-size:17px}.lift p.sub{color:var(--mut);font-size:15px}.lift p.warn{color:var(--coral);font-size:15px;font-weight:600}
+.lift .no.name{font-size:20px;flex:1;min-width:55%}.lift p{margin:4px 0 0;font-size:17px}.lift p.sub{color:var(--mut);font-size:15px}.lift p.warn{color:var(--coral);font-size:15px;font-weight:600}
 .acts{display:flex;gap:8px;margin-top:10px}.acts button{flex:1;background:var(--soft);padding:10px 6px;font-weight:700;font-size:15px}
 .at{font-size:19px;margin:18px 4px 8px;display:block}.at small{display:block}
 .spot{background:var(--soft);width:100%;padding:12px;font-weight:700;color:var(--main);margin-bottom:8px}a.more{display:block;border-radius:12px;text-align:center;text-decoration:none;color:var(--main)}
@@ -334,7 +334,7 @@ function note(text, stay) {
 }
 
 /* ---------- 版本 ---------- */
-const VERSION = 2027010101; // 每次更新都要加大：年月日加兩位流水號
+const VERSION = 2027010102; // 每次更新都要加大：年月日加兩位流水號
 const versionText = '版本 ' + String(VERSION).slice(4, 8) + '-' + Number(String(VERSION).slice(8));
 let touched = false;
 document.addEventListener('pointerdown', () => { touched = true; }, true);
@@ -773,7 +773,7 @@ const NEAR={南港:['南港','同一棟車站，走路估約 5 分鐘',5],台北
 const SIDE=Object.values(NEAR).map(x=>x[0]),show=(k,n)=>k==='R'&&SIDE.includes(n)?n+'（高鐵）':n;
 /* ---------- 向機器人拿資料。查過的留著，路線這種很少變的也存在這台裝置 ---------- */
 const store={},STOPS={},KEEP={routes:3,area:7,mrun:30},LATE={k:'late'};
-const key_=it=>JSON.stringify(it),got=it=>{const x=store[key_(it)];return x&&Date.now()-x.at<(KEEP[it.k]?KEEP[it.k]*86400000:it.k==='late'?90000:3600000)?x.data:null};
+const key_=it=>JSON.stringify(it),got=it=>{const x=store[key_(it)];return x&&Date.now()-x.at<(KEEP[it.k]?KEEP[it.k]*86400000:it.k==='late'?90000:it.k==='bike'?60000:3600000)?x.data:null};
 const DISK='ride-data-1';
 try{const d=JSON.parse(localStorage.getItem(DISK));if(d&&typeof d==='object')Object.assign(store,d)}catch(e){}
 const saveDisk=()=>{const d={};Object.keys(store).forEach(k=>{if(KEEP[JSON.parse(k).k]&&store[k].data.length)d[k]=store[k]});try{localStorage.setItem(DISK,JSON.stringify(d))}catch(e){/* 存不下就每次重新查 */}};
@@ -1183,8 +1183,31 @@ function placeSteps(c){
   };
   o.append(mapButton());
 }
+/** 附近的 YouBike：按了才查，免得跟公車搶每分鐘 5 次。我的地點看可以借幾台，目的地看可以還幾位 */
+function bikeBox(c){
+  if(c.bike)return c.bike;const o=c.bike=el('div'),b=el('button','spot','看附近 YouBike'),out=el('div');b.style.margin='6px 0 12px';o.append(b,out);
+  const find=async()=>{
+    const p=c.to;if(p&&!p.cities.length){const w={k:'where',lat:p.lat,lon:p.lon};if(!await load([w],'看是哪個縣市…'))return;p.cities=got(w)[0].cities}
+    if(c.bike!==o)return;const its=[c.from,p].filter(x=>x).map(x=>({k:'bike',cities:x.cities,lat:x.lat,lon:x.lon}));
+    its.forEach(it=>{delete store[key_(it)]});b.disabled=true;
+    ask(out,its,()=>{
+      out.replaceChildren();b.disabled=false;
+      its.forEach((it,i)=>{
+        const d=got(it),h=el('h2','at',i?'到了附近可以還':'附近可以借'),k=i?4:2;h.append(el('small','',(i?p:c.from).name+(d.at?'，'+d.at+' 查的':'')));out.append(h);
+        if(!d.list.length){out.append(el('p','hint',d.none?'交通部沒有這個縣市的 YouBike 資料':'600 公尺內沒有 YouBike 站'));return}
+        const l=d.list.slice(0,3),ok=x=>x[5]&&x[k]>0;if(!l.some(ok)){const x=d.list.find(ok);if(x)l.push(x)}
+        l.forEach(x=>{
+          const t=el('div','trip lift'),g=el('div','big'),rent='可借 '+x[2]+' 台',back='可還 '+x[4]+' 位';t.style.setProperty('--c','var(--kC)');
+          g.append(el('span','no name',x[0]),el('span','eta'+(ok(x)?'':' off'),!x[5]?'暫停服務':i?back:rent));t.append(g,el('p','',far_(x[1])+'，走路約 '+Math.max(1,Math.round(x[1]*1.3/70))+' 分鐘'));
+          if(x[5])t.append(el('p','sub',i?rent:back+(x[3]?'，可借的有 '+x[3]+' 台是電輔車':'')));out.append(t)});
+      });b.textContent='更新 YouBike';
+    });
+    b.disabled=false;
+  };
+  b.onclick=find;return o;
+}
 function findNear(c){
-  c.full=0;ask(c.out,nearItems(c),()=>{
+  c.full=0;c.bike=null;ask(c.out,nearItems(c),()=>{
     if(!c.wide&&!nearItems(c).some(it=>got(it).routes.length)){c.wide=1;return findNear(c)}
     placeTable(c);freshEta(c);c.out.scrollIntoView({behavior:calm()?'auto':'smooth',block:'start'})});
 }
@@ -1277,6 +1300,7 @@ function placeTable(c){
       if(!c.full&&names.length>3)more(1,'看其他 '+(names.length-3)+' 個站牌');
       if(rail.length){o.append(el('h2','at','附近的車站'));rail.forEach(x=>o.append(railRow(x)))}
     }
+    o.append(bikeBox(c));
     if(l.length){const e=c.eta||{};if(e.bad)o.append(el('p','hint',e.bad));const b=el('button','more','更新到站時間'+(e.at?'（'+e.at+' 查的）':''));b.disabled=!!e.wait;b.onclick=()=>freshEta(c);o.append(b)}
     o.append(el('p','hint','距離是直線距離，實際走路會遠一點'));
   };
